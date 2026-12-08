@@ -1,0 +1,314 @@
+import { useState } from 'react';
+import { Rocket, RotateCcw, Users } from 'lucide-react';
+import { GRADE_CURRICULA, getPlanetById, PLANET_ORDER } from '../data/planets';
+import { GradeLevel, PlayerProfile, StudentProgress } from '../types/game';
+import { PlanetImage } from './PlanetImage';
+import { SHIP_NAMES } from './PlayerShipSvg';
+import { Rocket3DThumb } from './Rocket3DThumb';
+
+interface SetupScreenProps {
+  progress: StudentProgress;
+  onSavePlayersAndStart: (players: PlayerProfile[]) => void;
+  onResetAdventure: () => void;
+}
+
+export function SetupScreen({
+  progress,
+  onSavePlayersAndStart,
+  onResetAdventure,
+}: SetupScreenProps) {
+  const [playersDraft, setPlayersDraft] = useState<PlayerProfile[]>(() =>
+    progress.players.map((p) => ({ ...p }))
+  );
+  const [previewGrade, setPreviewGrade] = useState<GradeLevel>(progress.grade);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const activeGradeInfo =
+    GRADE_CURRICULA.find((g) => g.grade === previewGrade) ?? GRADE_CURRICULA[0];
+  const currentPlanet = getPlanetById(progress.currentPlanetId);
+  const mercury = getPlanetById('mercury');
+
+  const updatePlayerName = (idx: number, name: string) => {
+    setPlayersDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, name } : p)));
+  };
+
+  const updatePlayerGrade = (idx: number, grade: GradeLevel) => {
+    setPreviewGrade(grade);
+    setPlayersDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, grade } : p)));
+  };
+
+  const setAllGrades = (grade: GradeLevel) => {
+    setPreviewGrade(grade);
+    setPlayersDraft((prev) => prev.map((p) => ({ ...p, grade })));
+  };
+
+  const cyclePlayerShip = (idx: number) => {
+    setPlayersDraft((prev) =>
+      prev.map((p, i) => (i === idx ? { ...p, shipVariant: (p.shipVariant + 1) % 6 } : p))
+    );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = playersDraft.map((p, idx) => ({
+      ...p,
+      name: p.name.trim() || `Player ${idx + 1}`,
+    }));
+    onSavePlayersAndStart(cleaned);
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-8">
+      {/* Hero Mission Briefing */}
+      <section className="cosmic-panel relative grid grid-cols-1 items-stretch gap-6 overflow-hidden rounded-2xl border border-slate-700/75 p-6 sm:p-8 lg:grid-cols-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent"
+        />
+        <div className="flex flex-col justify-center lg:col-span-7">
+          <p className="text-sm font-medium text-sky-300">
+            6-Player Space Math Crew <span aria-hidden="true">·</span> Grades 1 to 6
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl text-balance">
+            Blast Off From Mercury to The Moon & The Sun
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
+            Every player flies their own Starship route from Mercury through Uranus, then to The
+            Moon and The Sun! Spin the 6-player wheel above the stage to pick whose turn it is, then
+            answer math questions for that player’s grade—every right answer boosts their route 1
+            step closer (+10%), and a wrong answer drifts 1 step farther away (-10%).
+          </p>
+
+          {progress.hasStarted && (
+            <div className="mt-5 flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-sm text-slate-300">
+              <span>
+                Active Turn: <strong className="text-white">{progress.studentName}</strong> on{' '}
+                {currentPlanet.name} ({progress.currentStep * 10}%)
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {progress.studentName} Worlds:{' '}
+                <strong className="font-mono-tabular text-amber-300">
+                  {progress.completedMissions.length} / {PLANET_ORDER.length}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Team Stars:{' '}
+                <strong className="font-mono-tabular text-amber-300">{progress.stars}</strong>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="cosmic-stage-well flex flex-col items-center justify-center rounded-xl border border-slate-800/90 p-6 lg:col-span-5">
+          <PlanetImage
+            planet={progress.hasStarted ? currentPlanet : mercury}
+            sizeClass="h-44 w-44 sm:h-52 sm:w-52"
+          />
+          <p className="mt-3 text-sm font-semibold text-slate-200">
+            {progress.hasStarted
+              ? `${progress.studentName}'s Destination: ${currentPlanet.name}`
+              : 'First Mission: Planet Mercury'}
+          </p>
+          <p className="mt-1 text-xs text-slate-400 text-center">
+            {progress.hasStarted
+              ? `${currentPlanet.subtitle} · ${10 - progress.currentStep} steps to orbit`
+              : 'Every player begins their personal route at Mercury'}
+          </p>
+        </div>
+      </section>
+
+      {/* 6-Player Crew & Grade Roster Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="cosmic-panel rounded-2xl border border-slate-700/75 p-6 sm:p-8 space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-white">
+              <Users className="h-5 w-5 text-sky-400" aria-hidden="true" />
+              <span>6-Player Crew Setup</span>
+            </h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Enter the 6 players for the spinwheel and choose each player’s grade (Grades 1–6).
+            </p>
+          </div>
+
+          {/* Quick Set All Grades */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-400">Set all players:</span>
+            {GRADE_CURRICULA.map((g) => (
+              <button
+                key={g.grade}
+                type="button"
+                onClick={() => setAllGrades(g.grade)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  previewGrade === g.grade
+                    ? 'border-amber-400 bg-amber-400/15 text-amber-200'
+                    : 'border-slate-700 bg-[#080D1B] text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                G{g.grade}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 6 Player Cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {playersDraft.map((player, idx) => {
+            const pPlanet = getPlanetById(player.currentPlanetId);
+            return (
+            <div
+              key={player.id}
+              className="rounded-xl border border-slate-800 bg-[#080D1B] p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300">
+                  <span
+                    className="inline-block h-3 w-3 rounded-full"
+                    style={{ backgroundColor: player.color }}
+                    aria-hidden="true"
+                  />
+                  Crew Slot {idx + 1}
+                </span>
+                <span className="font-mono-tabular text-xs text-slate-400">
+                  {pPlanet.name} · {player.currentStep * 10}%
+                </span>
+              </div>
+
+              <div>
+                <label htmlFor={`player-name-${idx}`} className="sr-only">
+                  Player {idx + 1} Name
+                </label>
+                <input
+                  id={`player-name-${idx}`}
+                  type="text"
+                  maxLength={18}
+                  value={player.name}
+                  onChange={(e) => updatePlayerName(idx, e.target.value)}
+                  placeholder={`Player ${idx + 1}`}
+                  className="w-full rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`player-grade-${idx}`}
+                  className="text-xs font-medium text-slate-400"
+                >
+                  Math Grade:
+                </label>
+                <select
+                  id={`player-grade-${idx}`}
+                  value={player.grade}
+                  onChange={(e) => updatePlayerGrade(idx, Number(e.target.value) as GradeLevel)}
+                  className="rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-1.5 text-xs font-semibold text-sky-300 focus:border-amber-400 focus:outline-none"
+                >
+                  {GRADE_CURRICULA.map((g) => (
+                    <option key={g.grade} value={g.grade}>
+                      {g.label} ({g.ageHint})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Rocket3DThumb
+                    variant={player.shipVariant}
+                    color={player.color}
+                    sizeClass="h-9 w-6 shrink-0"
+                    alt={`${SHIP_NAMES[player.shipVariant % 6]} 3D Preview`}
+                  />
+                  <span className="truncate text-xs font-medium text-slate-300">
+                    {SHIP_NAMES[player.shipVariant % 6]}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => cyclePlayerShip(idx)}
+                  className="shrink-0 rounded-md border border-slate-700 bg-[#0D1326] px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-400 whitespace-nowrap"
+                >
+                  Change Ship
+                </button>
+              </div>
+            </div>
+            );
+          })}
+        </div>
+
+        {/* Grade Curriculum Preview */}
+        <div className="rounded-xl border border-slate-800 bg-[#080D1B] p-4">
+          <p className="text-sm font-semibold text-sky-300">
+            {activeGradeInfo.label} Math Topics Preview
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-300">
+            {activeGradeInfo.topics.map((topic, index) => (
+              <span key={topic} className="inline-flex items-center gap-3">
+                <span>{topic}</span>
+                {index < activeGradeInfo.topics.length - 1 && (
+                  <span className="text-slate-600" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Action Row */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-5">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2.5 rounded-xl bg-amber-400 px-7 py-3.5 font-display text-lg font-bold text-slate-950 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap"
+          >
+            <Rocket className="h-5 w-5" aria-hidden="true" />
+            <span>
+              {progress.hasStarted
+                ? `Continue Mission to ${currentPlanet.name}`
+                : 'Launch First Mission to Mercury'}
+            </span>
+          </button>
+
+          {progress.hasStarted && (
+            <div className="flex items-center gap-3">
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 hover:border-slate-500 hover:text-white whitespace-nowrap"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reset Progress</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-rose-300">Start back at Mercury?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmReset(false);
+                      onResetAdventure();
+                    }}
+                    className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-400 whitespace-nowrap"
+                  >
+                    Yes, Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white whitespace-nowrap"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}

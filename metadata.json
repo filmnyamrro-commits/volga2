@@ -1,0 +1,8 @@
+{
+  "name": "Remix VolgaMathFrienZ",
+  "description": "An interactive educational space-travel mathematics adventure game for Grade 1 to Grade 6 students exploring all 8 real planets of our Solar System.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
