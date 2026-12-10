@@ -35,7 +35,11 @@ export function SpaceTravelStage({
 
   return (
     <section
-      aria-label="Single Destination Planet and 6 Player Rocket Routes"
+      aria-label={
+        players.length === 1
+          ? 'Single Destination Planet and Solo Rocket Route'
+          : `Single Destination Planet and ${players.length} Player Rocket Routes`
+      }
       className="cosmic-panel relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-700/70 p-3.5 sm:p-4 lg:p-5"
     >
       {/* Top 4K Specular Hairline */}
@@ -247,8 +251,11 @@ export function SpaceTravelStage({
           </div>
         </div>
 
-        {/* 6 Parallel Vertical Rocket Routes Climbing Upward Toward the Single Planet */}
-        <div className="relative z-10 grid flex-1 grid-cols-6 gap-1 sm:gap-2">
+        {/* Parallel Vertical Rocket Routes Climbing Upward Toward the Single Planet */}
+        <div
+          className="relative z-10 grid flex-1 gap-1 sm:gap-2"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, players.length)}, minmax(0, 1fr))` }}
+        >
           {/* Live Three.js 3D PBR Rocket Layer across all 6 lanes */}
           {use3D && (
             <ThreeRocketStage

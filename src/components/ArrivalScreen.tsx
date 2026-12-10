@@ -8,6 +8,8 @@ interface ArrivalScreenProps {
   planet: PlanetData;
   progress: StudentProgress;
   latestCertificate: MissionCertificate | null;
+  nextTurnLabel?: string | null;
+  onContinueNextTurn?: () => void;
   onContinueNextPlanet: (nextPlanet: PlanetData) => void;
   onReplayPlanet: () => void;
   onOpenCollection: () => void;
@@ -18,6 +20,8 @@ export function ArrivalScreen({
   planet,
   progress,
   latestCertificate,
+  nextTurnLabel,
+  onContinueNextTurn,
   onContinueNextPlanet,
   onReplayPlanet,
   onOpenCollection,
@@ -88,14 +92,26 @@ export function ArrivalScreen({
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={onOpenAwards}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 font-display text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 whitespace-nowrap"
-                >
-                  <Star className="h-4 w-4" aria-hidden="true" />
-                  <span>View Grand Solar System Awards</span>
-                </button>
+                <>
+                  {onContinueNextTurn && nextTurnLabel && (
+                    <button
+                      type="button"
+                      onClick={onContinueNextTurn}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 font-display text-base font-bold text-slate-950 transition-colors hover:bg-emerald-300 whitespace-nowrap"
+                    >
+                      <span>{nextTurnLabel}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenAwards}
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 font-display text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 whitespace-nowrap"
+                  >
+                    <Star className="h-4 w-4" aria-hidden="true" />
+                    <span>View Grand Solar System Awards</span>
+                  </button>
+                </>
               )}
 
               <button

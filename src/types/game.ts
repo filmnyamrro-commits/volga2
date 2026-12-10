@@ -74,11 +74,18 @@ export type QuestionVisual =
       perGroup: number;
     };
 
+export type QuestionDifficulty = 'standard' | 'hard';
+
+export const STANDARD_QUESTION_SECONDS = 20;
+export const HARD_QUESTION_SECONDS = 40;
+
 export interface MathQuestion {
   id: string;
   fingerprint: string;
   grade: GradeLevel;
   topic: string;
+  difficulty: QuestionDifficulty;
+  timeLimitSeconds: number;
   prompt: string;
   options: string[];
   correctIndex: number;
@@ -155,6 +162,8 @@ export interface StudentProgress {
   musicEnabled: boolean;
   sfxEnabled: boolean;
   hasStarted: boolean;
+  playerCount?: number;
+  rosterPlayers?: PlayerProfile[];
   turnOrder?: number[];
   currentTurnSlot?: number;
 }

@@ -1,4 +1,11 @@
-import { GradeLevel, MathQuestion, QuestionVisual } from '../types/game';
+import {
+  GradeLevel,
+  HARD_QUESTION_SECONDS,
+  MathQuestion,
+  QuestionDifficulty,
+  QuestionVisual,
+  STANDARD_QUESTION_SECONDS,
+} from '../types/game';
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -91,13 +98,17 @@ function makeQuestion(
   correctAnswer: string,
   optionsData: { options: string[]; correctIndex: number },
   explanation: string,
-  visual?: QuestionVisual
+  visual?: QuestionVisual,
+  difficulty: QuestionDifficulty = 'standard'
 ): MathQuestion {
   return {
     id: `${grade}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     fingerprint,
     grade,
     topic,
+    difficulty,
+    timeLimitSeconds:
+      difficulty === 'hard' ? HARD_QUESTION_SECONDS : STANDARD_QUESTION_SECONDS,
     prompt,
     options: optionsData.options,
     correctIndex: optionsData.correctIndex,
@@ -301,6 +312,7 @@ function generateGrade2(): MathQuestion {
       const a = randInt(12, 45);
       const b = pick([10, 11, 12, 15, 20, 25]);
       const sum = a + b;
+      const carries = (a % 10) + (b % 10) >= 10;
       return makeQuestion(
         2,
         'Addition',
@@ -308,7 +320,9 @@ function generateGrade2(): MathQuestion {
         `A space probe traveled ${a} km in the morning and ${b} km in the afternoon. How many km did it travel in total?`,
         String(sum),
         numericOptions(sum, false, 5),
-        `Add ${a} + ${b} = ${sum} km.`
+        `Add ${a} + ${b} = ${sum} km.`,
+        undefined,
+        carries ? 'hard' : 'standard'
       );
     } else {
       const a = randInt(25, 80);
@@ -429,13 +443,15 @@ function generateGrade2(): MathQuestion {
         [`${adjBigger + smaller} cm`, `${finalDiff + 5} cm`, `${Math.max(1, finalDiff - 4)} cm`],
         () => `${randInt(3, 50)} cm`
       ),
-      `Subtract to compare lengths: ${adjBigger} cm - ${smaller} cm = ${finalDiff} cm.`
+      `Subtract to compare lengths: ${adjBigger} cm - ${smaller} cm = ${finalDiff} cm.`,
+      undefined,
+      'hard'
     );
   }
 }
 
 // ============================================================================
-// GRADE 3: Mult/div, fractions intro, time & money, perimeter, place value
+// GRADE 3: Mult/div, fractions intro, telling time, perimeter, place value
 // ============================================================================
 function generateGrade3(): MathQuestion {
   const kind = randInt(1, 5);
@@ -495,8 +511,8 @@ function generateGrade3(): MathQuestion {
   }
 
   if (kind === 3) {
-    // Time & Money (friendly values)
-    if (Math.random() < 0.5) {
+    // Telling Time (clock reading & hours-to-minutes conversion — no money)
+    if (Math.random() < 0.55) {
       const hours = randInt(1, 11);
       const minutes = pick([0, 30, 15]);
       const minStr = minutes === 0 ? '00' : String(minutes);
@@ -520,21 +536,22 @@ function generateGrade3(): MathQuestion {
         { type: 'clock', hours, minutes }
       );
     } else {
-      const quarters = randInt(1, 3);
-      const dimes = randInt(1, 4);
-      const cents = quarters * 25 + dimes * 10;
+      const hours = randInt(2, 5);
+      const mins = hours * 60;
       return makeQuestion(
         3,
-        'Money',
-        `g3-money-${quarters}-${dimes}`,
-        `You have ${quarters} quarter${quarters > 1 ? 's' : ''} and ${dimes} dime${dimes > 1 ? 's' : ''}. How many cents is that in total?`,
-        `${cents}¢`,
+        'Telling Time',
+        `g3-mins-${hours}`,
+        `There are 60 minutes in 1 hour. How many minutes are in ${hours} hours?`,
+        `${mins} min`,
         buildOptions(
-          `${cents}¢`,
-          [`${cents + 10}¢`, `${cents - 5}¢`, `${cents + 25}¢`],
-          () => `${randInt(5, 20) * 5}¢`
+          `${mins} min`,
+          [`${mins + 60} min`, `${mins - 60} min`, `${hours * 100} min`],
+          () => `${randInt(1, 7) * 60} min`
         ),
-        `${quarters} × 25¢ = ${quarters * 25}¢ and ${dimes} × 10¢ = ${dimes * 10}¢. Total = ${cents}¢.`
+        `Multiply ${hours} hours × 60 minutes = ${mins} minutes.`,
+        undefined,
+        'hard'
       );
     }
   }
@@ -556,7 +573,8 @@ function generateGrade3(): MathQuestion {
         () => `${randInt(10, 32)} m`
       ),
       `Perimeter is the distance all the way around: ${w} + ${h} + ${w} + ${h} = ${perim} m.`,
-      { type: 'rectangle_dimensions', width: w, height: h, unit: 'm', highlight: 'perimeter' }
+      { type: 'rectangle_dimensions', width: w, height: h, unit: 'm', highlight: 'perimeter' },
+      'hard'
     );
   }
 
@@ -624,7 +642,9 @@ function generateGrade4(): MathQuestion {
         `What is ${a} × ${b}?`,
         String(ans),
         numericOptions(ans, false, b),
-        `Break ${a} into ${Math.floor(a / 10) * 10} + ${a % 10}: (${Math.floor(a / 10) * 10} × ${b}) + (${a % 10} × ${b}) = ${ans}.`
+        `Break ${a} into ${Math.floor(a / 10) * 10} + ${a % 10}: (${Math.floor(a / 10) * 10} × ${b}) + (${a % 10} × ${b}) = ${ans}.`,
+        undefined,
+        'hard'
       );
     } else {
       const b = randInt(2, 5);
@@ -637,7 +657,9 @@ function generateGrade4(): MathQuestion {
         `What is ${a} ÷ ${b}?`,
         String(q),
         numericOptions(q, false, 2),
-        `${b} goes into ${a} exactly ${q} times because ${b} × ${q} = ${a}.`
+        `${b} goes into ${a} exactly ${q} times because ${b} × ${q} = ${a}.`,
+        undefined,
+        'hard'
       );
     }
   }
@@ -668,7 +690,9 @@ function generateGrade4(): MathQuestion {
         ),
         `Keep the denominator ${denom} and add the numerators: ${a} + ${b} = ${sumNum}, giving ${sumNum}/${denom}${
           ans !== `${sumNum}/${denom}` ? ` (which simplifies to ${ans})` : ''
-        }.`
+        }.`,
+        undefined,
+        'hard'
       );
     } else {
       const baseNum = pick([1, 2]);
@@ -846,7 +870,9 @@ function generateGrade5(): MathQuestion {
         ],
         () => `${randInt(1, 5)}/${pick([4, 6, 8, 10])}`
       ),
-      `Find a common denominator (${den}): ${n1}/${d1} + ${n2}/${d2} = ${n1 * d2}/${den} + ${n2 * d1}/${den} = ${num}/${den} = ${ans}.`
+      `Find a common denominator (${den}): ${n1}/${d1} + ${n2}/${d2} = ${n1 * d2}/${den} + ${n2 * d1}/${den} = ${num}/${den} = ${ans}.`,
+      undefined,
+      'hard'
     );
   }
 
@@ -871,7 +897,9 @@ function generateGrade5(): MathQuestion {
         ],
         () => String(randInt(3, 30))
       ),
-      `${a} × ${b} = ${ans}.`
+      `${a} × ${b} = ${ans}.`,
+      undefined,
+      'hard'
     );
   }
 
@@ -887,7 +915,9 @@ function generateGrade5(): MathQuestion {
       `What is ${pct}% of ${whole}?`,
       String(ans),
       numericOptions(ans, false, 5),
-      `${pct}% means ${pct}/100. (${pct}/100) × ${whole} = ${ans}.`
+      `${pct}% means ${pct}/100. (${pct}/100) × ${whole} = ${ans}.`,
+      undefined,
+      pct === 25 ? 'hard' : 'standard'
     );
   }
 
@@ -904,7 +934,9 @@ function generateGrade5(): MathQuestion {
         `Calculate: ${a} × ${b} = ?`,
         String(ans),
         numericOptions(ans, false, 10),
-        `Multiply ${a} × ${b} = ${ans}.`
+        `Multiply ${a} × ${b} = ${ans}.`,
+        undefined,
+        'hard'
       );
     } else {
       const divisor = pick([4, 5, 6, 10, 12]);
@@ -917,7 +949,9 @@ function generateGrade5(): MathQuestion {
         `Calculate: ${dividend} ÷ ${divisor} = ?`,
         String(quotient),
         numericOptions(quotient, false, 2),
-        `${divisor} × ${quotient} = ${dividend}, so ${dividend} ÷ ${divisor} = ${quotient}.`
+        `${divisor} × ${quotient} = ${dividend}, so ${dividend} ÷ ${divisor} = ${quotient}.`,
+        undefined,
+        'hard'
       );
     }
   }
@@ -940,7 +974,9 @@ function generateGrade5(): MathQuestion {
           [`${l + w + h} cubic m`, `${l * w + h} cubic m`, `${vol + 4} cubic m`],
           () => `${randInt(10, 80)} cubic m`
         ),
-        `Volume = length × width × height = ${l} × ${w} × ${h} = ${vol} cubic meters.`
+        `Volume = length × width × height = ${l} × ${w} × ${h} = ${vol} cubic meters.`,
+        undefined,
+        'hard'
       );
     } else {
       const a1 = pick([40, 50, 60, 70]);
@@ -958,7 +994,8 @@ function generateGrade5(): MathQuestion {
           () => `${pick([30, 40, 50, 60, 70, 80, 90])}°`
         ),
         `All three angles in a triangle always add up to 180°. 180° - (${a1}° + ${a2}°) = ${a3}°.`,
-        { type: 'shape', shape: 'triangle', color: '#F59E0B' }
+        { type: 'shape', shape: 'triangle', color: '#F59E0B' },
+        'hard'
       );
     }
   }
@@ -975,7 +1012,9 @@ function generateGrade5(): MathQuestion {
     `Astronauts packed ${packs} boxes with ${perPack} energy bars each. After eating ${used} bars on the trip, how many bars are left?`,
     String(remaining),
     numericOptions(remaining, false, 2),
-    `First multiply ${packs} × ${perPack} = ${packs * perPack} bars, then subtract ${used} used bars: ${packs * perPack} - ${used} = ${remaining}.`
+    `First multiply ${packs} × ${perPack} = ${packs * perPack} bars, then subtract ${used} used bars: ${packs * perPack} - ${used} = ${remaining}.`,
+    undefined,
+    'hard'
   );
 }
 
@@ -1008,7 +1047,9 @@ function generateGrade6(): MathQuestion {
           ],
           () => `${randInt(1, 5)}/${pick([4, 6, 8, 9, 12])}`
         ),
-        `Multiply numerators (${n1}×${n2}=${n1 * n2}) and denominators (${d1}×${d2}=${d1 * d2}), then simplify to ${ans}.`
+        `Multiply numerators (${n1}×${n2}=${n1 * n2}) and denominators (${d1}×${d2}=${d1 * d2}), then simplify to ${ans}.`,
+        undefined,
+        'hard'
       );
     } else {
       const ans = formatFraction(n1 * d2, d1 * n2);
@@ -1027,32 +1068,37 @@ function generateGrade6(): MathQuestion {
           ],
           () => `${randInt(1, 6)}/${pick([2, 3, 4, 6])}`
         ),
-        `Keep, Change, Flip: (${n1}/${d1}) × (${d2}/${n2}) = ${n1 * d2}/${d1 * n2} = ${ans}.`
+        `Keep, Change, Flip: (${n1}/${d1}) × (${d2}/${n2}) = ${n1 * d2}/${d1 * n2} = ${ans}.`,
+        undefined,
+        'hard'
       );
     }
   }
 
   if (kind === 2) {
-    // Friendly decimals & percentages
-    const price = pick([20, 40, 50, 80, 100]);
-    const discountPct = pick([10, 20, 25, 50]);
-    const finalPrice = price - (price * discountPct) / 100;
+    // Friendly decimals & percentages (space fuel — no money)
+    const totalLiters = pick([20, 40, 50, 80, 100]);
+    const usedPct = pick([10, 20, 25, 50]);
+    const usedLiters = (totalLiters * usedPct) / 100;
+    const remainingLiters = totalLiters - usedLiters;
     return makeQuestion(
       6,
       'Decimals & Percentages',
-      `g6-pct-${price}-${discountPct}`,
-      `A space telescope costs $${price} and is on sale for ${discountPct}% off. What is the sale price?`,
-      `$${finalPrice}`,
+      `g6-pct-${totalLiters}-${usedPct}`,
+      `A spacecraft tank holds ${totalLiters} liters of fuel and uses ${usedPct}% during launch. How many liters of fuel remain?`,
+      `${remainingLiters} L`,
       buildOptions(
-        `$${finalPrice}`,
+        `${remainingLiters} L`,
         [
-          `$${(price * discountPct) / 100}`,
-          `$${finalPrice + 10}`,
-          `$${Math.max(5, price - discountPct)}`,
+          `${usedLiters} L`,
+          `${remainingLiters + 10} L`,
+          `${Math.max(5, totalLiters - usedPct)} L`,
         ],
-        () => `$${randInt(10, 90)}`
+        () => `${randInt(10, 90)} L`
       ),
-      `${discountPct}% of $${price} is $${(price * discountPct) / 100}. Subtract the discount: $${price} - $${(price * discountPct) / 100} = $${finalPrice}.`
+      `${usedPct}% of ${totalLiters} L is ${usedLiters} L used. Subtract: ${totalLiters} - ${usedLiters} = ${remainingLiters} L.`,
+      undefined,
+      'hard'
     );
   }
 
@@ -1070,7 +1116,9 @@ function generateGrade6(): MathQuestion {
       `Spacecraft fuel uses oxygen and hydrogen in a ratio of ${ratioA} : ${ratioB}. If you use ${givenA} liters of oxygen, how many liters of hydrogen do you need?`,
       String(ansB),
       numericOptions(ansB, false, ratioB),
-      `Since ${ratioA} × ${scale} = ${givenA}, multiply the hydrogen part by ${scale}: ${ratioB} × ${scale} = ${ansB} liters.`
+      `Since ${ratioA} × ${scale} = ${givenA}, multiply the hydrogen part by ${scale}: ${ratioB} × ${scale} = ${ansB} liters.`,
+      undefined,
+      'hard'
     );
   }
 
@@ -1121,7 +1169,9 @@ function generateGrade6(): MathQuestion {
         [`x = ${x + 2}`, `x = ${Math.max(1, x - 2)}`, `x = ${x + 1}`],
         () => `x = ${randInt(1, 12)}`
       ),
-      `Subtract ${constant} from both sides: ${coef}x = ${rhs - constant}. Then divide by ${coef}: x = ${x}.`
+      `Subtract ${constant} from both sides: ${coef}x = ${rhs - constant}. Then divide by ${coef}: x = ${x}.`,
+      undefined,
+      'hard'
     );
   }
 
@@ -1142,7 +1192,8 @@ function generateGrade6(): MathQuestion {
         () => `${randInt(6, 40)} sq m`
       ),
       `Area of a triangle = ½ × base × height = ½ × ${base} × ${height} = ${area} sq m.`,
-      { type: 'shape', shape: 'triangle', color: '#38BDF8' }
+      { type: 'shape', shape: 'triangle', color: '#38BDF8' },
+      'hard'
     );
   }
 
@@ -1166,7 +1217,9 @@ function generateGrade6(): MathQuestion {
       ],
       () => `${randInt(3, 15) * 100} km`
     ),
-    `Multiply speed × time: ${speed} × ${hours} = ${speed * hours} km. Add the extra ${bonusKm} km to get ${total.toLocaleString()} km.`
+    `Multiply speed × time: ${speed} × ${hours} = ${speed * hours} km. Add the extra ${bonusKm} km to get ${total.toLocaleString()} km.`,
+    undefined,
+    'hard'
   );
 }
 

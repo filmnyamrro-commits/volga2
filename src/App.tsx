@@ -21,14 +21,23 @@ import {
 import {
   GameView,
   GradeLevel,
+  HARD_QUESTION_SECONDS,
   MathQuestion,
   MissionCertificate,
   PlanetData,
   PlayerProfile,
+  STANDARD_QUESTION_SECONDS,
   STEP_PERCENT,
   StudentProgress,
   TOTAL_ROUTE_STEPS,
 } from './types/game';
+
+function getQuestionDuration(q: MathQuestion): number {
+  return (
+    q.timeLimitSeconds ??
+    (q.difficulty === 'hard' ? HARD_QUESTION_SECONDS : STANDARD_QUESTION_SECONDS)
+  );
+}
 
 function evaluatePlayerAchievements(player: PlayerProfile): string[] {
   const earned = new Set(player.earnedAchievements);
@@ -92,11 +101,19 @@ function syncActivePlayerTopLevel(
   players: PlayerProfile[],
   activeIndex: number
 ): StudentProgress {
-  const active = players[activeIndex] ?? players[0];
+  const safeIndex = Math.max(0, Math.min(players.length - 1, activeIndex));
+  const active = players[safeIndex] ?? players[0];
+  const baseRoster = prev.rosterPlayers ?? players;
+  const updatedRoster = Array.from({ length: Math.max(6, baseRoster.length, players.length) }, (_, idx) =>
+    players[idx] ?? baseRoster[idx]
+  ).filter((p): p is PlayerProfile => Boolean(p));
+
   return {
     ...prev,
     players,
-    activePlayerIndex: activeIndex,
+    rosterPlayers: updatedRoster,
+    playerCount: players.length,
+    activePlayerIndex: safeIndex,
     studentName: active.name,
     grade: active.grade,
     currentPlanetId: active.currentPlanetId,
@@ -127,19 +144,25 @@ export default function App() {
     return q;
   });
 
-  const QUESTION_SECONDS = 20;
   const [turnOrder, setTurnOrder] = useState<number[]>(() => progress.turnOrder ?? []);
   const [currentTurnSlot, setCurrentTurnSlot] = useState<number>(
     () => progress.currentTurnSlot ?? 0
   );
+  const turnOrderRef = useRef<number[]>(turnOrder);
+  const currentTurnSlotRef = useRef<number>(currentTurnSlot);
+  turnOrderRef.current = turnOrder;
+  currentTurnSlotRef.current = currentTurnSlot;
+
   const [needsSpin, setNeedsSpin] = useState<boolean>(
-    () => (progress.turnOrder?.length ?? 0) < progress.players.length
+    () =>
+      progress.players.length > 1 &&
+      (progress.turnOrder?.length ?? 0) < progress.players.length
   );
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [feedbackMode, setFeedbackMode] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [stepMotion, setStepMotion] = useState<'idle' | 'up' | 'down'>('idle');
   const [didStepBack, setDidStepBack] = useState(false);
-  const [timeLeft, setTimeLeft] = useState<number>(QUESTION_SECONDS);
+  const [timeLeft, setTimeLeft] = useState<number>(() => getQuestionDuration(question));
   const [timedOut, setTimedOut] = useState(false);
   const [latestCertificate, setLatestCertificate] = useState<MissionCertificate | null>(null);
 
@@ -169,29 +192,52 @@ export default function App() {
     setFeedbackMode('idle');
     setStepMotion('idle');
     setDidStepBack(false);
-    setTimeLeft(QUESTION_SECONDS);
+    setTimeLeft(getQuestionDuration(nextQ));
     setTimedOut(false);
   }, []);
 
   const currentPlanet = getPlanetById(activePlayer.currentPlanetId);
 
-  const handleSavePlayersAndStart = (updatedPlayers: PlayerProfile[]) => {
+  const handleSavePlayersAndStart = (
+    updatedPlayers: PlayerProfile[],
+    fullRoster: PlayerProfile[]
+  ) => {
     soundEngine.playLaunch();
+    const isSolo = updatedPlayers.length <= 1;
     const allReachedSun = updatedPlayers.every((p) => p.completedMissions.includes('sun'));
-    const keepLockedOrder = turnOrder.length >= updatedPlayers.length && !allReachedSun;
-    const currentIdx = keepLockedOrder
-      ? (turnOrder[currentTurnSlot] ?? progress.activePlayerIndex)
-      : progress.activePlayerIndex;
+    const hadFullOrder =
+      !isSolo &&
+      turnOrderRef.current.length >= progress.players.length &&
+      updatedPlayers.length <= progress.players.length &&
+      !allReachedSun;
+    const filteredOrder = turnOrderRef.current.filter(
+      (idx) => idx >= 0 && idx < updatedPlayers.length
+    );
+    const validExistingOrder =
+      hadFullOrder && filteredOrder.length === updatedPlayers.length;
+
+    const nextOrder = isSolo ? [0] : validExistingOrder ? filteredOrder : [];
+    const nextSlot = isSolo
+      ? 0
+      : validExistingOrder
+        ? Math.min(currentTurnSlotRef.current, Math.max(0, nextOrder.length - 1))
+        : 0;
+    const currentIdx = isSolo
+      ? 0
+      : validExistingOrder
+        ? (nextOrder[nextSlot] ?? 0)
+        : 0;
     const chosenPlayer = updatedPlayers[currentIdx] ?? updatedPlayers[0];
 
-    const nextOrder = keepLockedOrder ? turnOrder : [];
-    const nextSlot = keepLockedOrder ? currentTurnSlot : 0;
-
+    turnOrderRef.current = nextOrder;
+    currentTurnSlotRef.current = nextSlot;
     setProgress((prev) =>
       syncActivePlayerTopLevel(
         {
           ...prev,
           hasStarted: true,
+          playerCount: updatedPlayers.length,
+          rosterPlayers: fullRoster,
           turnOrder: nextOrder,
           currentTurnSlot: nextSlot,
         },
@@ -205,7 +251,7 @@ export default function App() {
     loadFreshQuestion(chosenPlayer.grade);
     setTurnOrder(nextOrder);
     setCurrentTurnSlot(nextSlot);
-    setNeedsSpin(!keepLockedOrder);
+    setNeedsSpin(!isSolo && !validExistingOrder);
     setView('PLAYING');
   };
 
@@ -258,6 +304,14 @@ export default function App() {
 
   const handleResetTurns = () => {
     soundEngine.playClick();
+    if (progress.players.length <= 1) {
+      setTurnOrder([0]);
+      setCurrentTurnSlot(0);
+      setNeedsSpin(false);
+      return;
+    }
+    turnOrderRef.current = [];
+    currentTurnSlotRef.current = 0;
     setTurnOrder([]);
     setCurrentTurnSlot(0);
     setNeedsSpin(true);
@@ -265,7 +319,7 @@ export default function App() {
     setFeedbackMode('idle');
     setStepMotion('idle');
     setDidStepBack(false);
-    setTimeLeft(QUESTION_SECONDS);
+    setTimeLeft(getQuestionDuration(question));
     setTimedOut(false);
     setProgress((prev) => ({
       ...prev,
@@ -506,30 +560,63 @@ export default function App() {
     advanceTurnOrNewRound();
   };
 
-  const advanceTurnOrNewRound = () => {
+  const advanceTurnOrNewRound = (playersSnapshot?: PlayerProfile[]) => {
     setSelectedIndex(null);
     setFeedbackMode('idle');
     setStepMotion('idle');
     setDidStepBack(false);
-    setTimeLeft(QUESTION_SECONDS);
+    setTimeLeft(getQuestionDuration(question));
     setTimedOut(false);
 
-    const allReachedSun = progress.players.every((p) => p.completedMissions.includes('sun'));
-    if (turnOrder.length >= progress.players.length && !allReachedSun) {
-      const nextSlot = (currentTurnSlot + 1) % turnOrder.length;
-      const nextPlayerIdx = turnOrder[nextSlot];
-      const nextPlayer = progress.players[nextPlayerIdx] ?? progress.players[0];
+    const activeList = playersSnapshot ?? progress.players;
+    const latestOrder = turnOrderRef.current;
+    const latestSlot = currentTurnSlotRef.current;
+
+    if (activeList.length <= 1) {
+      const soloPlayer = activeList[0];
+      turnOrderRef.current = [0];
+      currentTurnSlotRef.current = 0;
+      setTurnOrder([0]);
+      setCurrentTurnSlot(0);
+      setProgress((prev) =>
+        syncActivePlayerTopLevel(
+          { ...prev, turnOrder: [0], currentTurnSlot: 0 },
+          playersSnapshot ?? prev.players,
+          0
+        )
+      );
+      loadFreshQuestion(soloPlayer.grade);
+      setNeedsSpin(false);
+      return;
+    }
+
+    const allReachedSun = activeList.every((p) => p.completedMissions.includes('sun'));
+    if (latestOrder.length >= activeList.length && !allReachedSun) {
+      let nextSlot = (latestSlot + 1) % latestOrder.length;
+      for (let step = 1; step <= latestOrder.length; step++) {
+        const candidateSlot = (latestSlot + step) % latestOrder.length;
+        const candidatePlayer = activeList[latestOrder[candidateSlot]];
+        if (candidatePlayer && !candidatePlayer.completedMissions.includes('sun')) {
+          nextSlot = candidateSlot;
+          break;
+        }
+      }
+      const nextPlayerIdx = latestOrder[nextSlot];
+      const nextPlayer = activeList[nextPlayerIdx] ?? activeList[0];
+      currentTurnSlotRef.current = nextSlot;
       setCurrentTurnSlot(nextSlot);
       setProgress((prev) =>
         syncActivePlayerTopLevel(
-          { ...prev, turnOrder, currentTurnSlot: nextSlot },
-          prev.players,
+          { ...prev, turnOrder: latestOrder, currentTurnSlot: nextSlot },
+          playersSnapshot ?? prev.players,
           nextPlayerIdx
         )
       );
       loadFreshQuestion(nextPlayer.grade);
       setNeedsSpin(false);
     } else {
+      turnOrderRef.current = [];
+      currentTurnSlotRef.current = 0;
       setTurnOrder([]);
       setCurrentTurnSlot(0);
       setProgress((prev) => ({ ...prev, turnOrder: [], currentTurnSlot: 0 }));
@@ -546,15 +633,12 @@ export default function App() {
     soundEngine.stopChampionsSong();
     soundEngine.playLaunch();
     missionStatsByPlayerRef.current[activePlayer.id] = { correct: 0, answered: 0 };
-    setProgress((prev) => {
-      const updatedPlayers = prev.players.map((p, idx) =>
-        idx === prev.activePlayerIndex
-          ? { ...p, currentPlanetId: nextPlanet.id, currentStep: 0 }
-          : p
-      );
-      return syncActivePlayerTopLevel(prev, updatedPlayers, prev.activePlayerIndex);
-    });
-    advanceTurnOrNewRound();
+    const updatedPlayers = progress.players.map((p, idx) =>
+      idx === progress.activePlayerIndex
+        ? { ...p, currentPlanetId: nextPlanet.id, currentStep: 0 }
+        : p
+    );
+    advanceTurnOrNewRound(updatedPlayers);
     setView('PLAYING');
   };
 
@@ -562,13 +646,10 @@ export default function App() {
     soundEngine.stopChampionsSong();
     soundEngine.playLaunch();
     missionStatsByPlayerRef.current[activePlayer.id] = { correct: 0, answered: 0 };
-    setProgress((prev) => {
-      const updatedPlayers = prev.players.map((p, idx) =>
-        idx === prev.activePlayerIndex ? { ...p, currentStep: 0 } : p
-      );
-      return syncActivePlayerTopLevel(prev, updatedPlayers, prev.activePlayerIndex);
-    });
-    advanceTurnOrNewRound();
+    const updatedPlayers = progress.players.map((p, idx) =>
+      idx === progress.activePlayerIndex ? { ...p, currentStep: 0 } : p
+    );
+    advanceTurnOrNewRound(updatedPlayers);
     setView('PLAYING');
   };
 
@@ -576,6 +657,11 @@ export default function App() {
     if (!activePlayer.unlockedPlanets.includes(planet.id)) return;
     soundEngine.playLaunch();
     missionStatsByPlayerRef.current[activePlayer.id] = { correct: 0, answered: 0 };
+    const mappedSlot = turnOrder.indexOf(progress.activePlayerIndex);
+    const nextSlot = mappedSlot >= 0 ? mappedSlot : currentTurnSlot;
+    if (mappedSlot >= 0) {
+      setCurrentTurnSlot(nextSlot);
+    }
     setProgress((prev) => {
       const updatedPlayers = prev.players.map((p, idx) => {
         if (idx !== prev.activePlayerIndex) return p;
@@ -586,14 +672,16 @@ export default function App() {
         return { ...p, currentPlanetId: planet.id, currentStep: keepStep };
       });
       return syncActivePlayerTopLevel(
-        { ...prev, hasStarted: true },
+        { ...prev, hasStarted: true, currentTurnSlot: nextSlot },
         updatedPlayers,
         prev.activePlayerIndex
       );
     });
     loadFreshQuestion(activePlayer.grade);
-    if (turnOrder.length < progress.players.length) {
+    if (progress.players.length > 1 && turnOrder.length < progress.players.length) {
       setNeedsSpin(true);
+    } else {
+      setNeedsSpin(false);
     }
     setView('PLAYING');
   };
@@ -629,12 +717,23 @@ export default function App() {
     }
     if (
       targetView === 'PLAYING' &&
+      progress.players.length > 1 &&
       !needsSpin &&
       turnOrder.length >= progress.players.length
     ) {
-      const turnPlayerIdx = turnOrder[currentTurnSlot];
-      if (turnPlayerIdx !== undefined && turnPlayerIdx !== progress.activePlayerIndex) {
-        setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, turnPlayerIdx));
+      const currentTurnPlayer = progress.players[turnOrder[currentTurnSlot]];
+      const allReachedSun = progress.players.every((p) => p.completedMissions.includes('sun'));
+      if (currentTurnPlayer?.completedMissions.includes('sun') && !allReachedSun) {
+        advanceTurnOrNewRound();
+      } else {
+        const turnPlayerIdx = turnOrder[currentTurnSlot];
+        if (turnPlayerIdx !== undefined && turnPlayerIdx !== progress.activePlayerIndex) {
+          const turnPlayer = progress.players[turnPlayerIdx] ?? progress.players[0];
+          setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, turnPlayerIdx));
+          if (feedbackMode === 'idle') {
+            loadFreshQuestion(turnPlayer.grade);
+          }
+        }
       }
     }
     setView(targetView);
@@ -686,7 +785,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-lg border border-slate-700/90 bg-[#0D152C] px-3.5 py-2 text-xs font-semibold text-slate-100 hover:border-amber-400 hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
             >
               <Users className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-              <span>6 Players & Grades</span>
+              <span>Players & Grades</span>
             </button>
           </div>
         </div>
@@ -722,13 +821,15 @@ export default function App() {
                 style={{ backgroundColor: activePlayer.color }}
                 aria-hidden="true"
               />
-              Turn:{' '}
+              {progress.players.length === 1 ? 'Solo:' : 'Turn:'}{' '}
               <strong className="text-amber-300">
-                {!needsSpin
-                  ? `${formatTurnOrdinal(currentTurnSlot + 1)} · ${activePlayer.name}`
-                  : turnOrder.length >= progress.players.length
-                    ? `Ready (${progress.players[turnOrder[0]]?.name ?? activePlayer.name} 1st)`
-                    : `Spinning (${turnOrder.length}/${progress.players.length})`}
+                {progress.players.length === 1
+                  ? activePlayer.name
+                  : !needsSpin
+                    ? `${formatTurnOrdinal(currentTurnSlot + 1)} · ${activePlayer.name}`
+                    : turnOrder.length >= progress.players.length
+                      ? `Ready (${progress.players[turnOrder[0]]?.name ?? activePlayer.name} 1st)`
+                      : `Spinning (${turnOrder.length}/${progress.players.length})`}
               </strong>
             </span>
             <span className="text-slate-600" aria-hidden="true">
@@ -818,22 +919,24 @@ export default function App() {
               Welcome to VolgaMathFrienZ
             </h1>
 
-            {/* Row 1: 6-Player Spinwheel Above Question & Rocket Route Panels */}
-            <PlayerSpinWheel
-              players={progress.players}
-              activePlayerIndex={progress.activePlayerIndex}
-              turnOrder={turnOrder}
-              currentTurnSlot={currentTurnSlot}
-              needsSpin={needsSpin}
-              disabled={
-                !needsSpin ||
-                feedbackMode !== 'idle' ||
-                turnOrder.length >= progress.players.length
-              }
-              onPlayerSelected={handlePlayerSelected}
-              onStartRound={handleStartRound}
-              onResetTurns={handleResetTurns}
-            />
+            {/* Row 1: Turn Spinwheel (only shown when 2+ players are playing) */}
+            {progress.players.length > 1 && (
+              <PlayerSpinWheel
+                players={progress.players}
+                activePlayerIndex={progress.activePlayerIndex}
+                turnOrder={turnOrder}
+                currentTurnSlot={currentTurnSlot}
+                needsSpin={needsSpin}
+                disabled={
+                  !needsSpin ||
+                  feedbackMode !== 'idle' ||
+                  turnOrder.length >= progress.players.length
+                }
+                onPlayerSelected={handlePlayerSelected}
+                onStartRound={handleStartRound}
+                onResetTurns={handleResetTurns}
+              />
+            )}
 
             {/* Row 2: Question Panel Beside Rocket Route Panel */}
             <div className="grid grid-cols-1 items-stretch gap-3 min-[540px]:grid-cols-12 sm:gap-4">
@@ -852,7 +955,7 @@ export default function App() {
                   currentStreak={activePlayer.currentStreak}
                   wrongStreak={activePlayer.wrongStreak ?? 0}
                   timeLeft={timeLeft}
-                  totalSeconds={QUESTION_SECONDS}
+                  totalSeconds={getQuestionDuration(question)}
                   timedOut={timedOut}
                   didStepBack={didStepBack}
                   onSelectAnswer={handleSelectAnswer}
@@ -877,21 +980,42 @@ export default function App() {
           </div>
         )}
 
-        {view === 'ARRIVAL' && (
-          <ArrivalScreen
-            planet={currentPlanet}
-            progress={progress}
-            latestCertificate={
-              latestCertificate ??
-              activePlayer.certificates.find((c) => c.planetId === currentPlanet.id) ??
-              null
+        {view === 'ARRIVAL' && (() => {
+          const allReachedSun = progress.players.every((p) => p.completedMissions.includes('sun'));
+          let arrivalNextTurnLabel: string | null = null;
+          if (progress.players.length > 1 && !allReachedSun && turnOrder.length >= progress.players.length) {
+            for (let step = 1; step <= turnOrder.length; step++) {
+              const candidateSlot = (currentTurnSlot + step) % turnOrder.length;
+              const candidatePlayer = progress.players[turnOrder[candidateSlot]];
+              if (candidatePlayer && !candidatePlayer.completedMissions.includes('sun')) {
+                arrivalNextTurnLabel = `Next Turn: ${candidatePlayer.name} (${formatTurnOrdinal(candidateSlot + 1)} Turn)`;
+                break;
+              }
             }
-            onContinueNextPlanet={handleContinueNextPlanet}
-            onReplayPlanet={handleReplayCurrentPlanet}
-            onOpenCollection={() => setView('COLLECTION')}
-            onOpenAwards={() => setView('AWARDS')}
-          />
-        )}
+          }
+          return (
+            <ArrivalScreen
+              planet={currentPlanet}
+              progress={progress}
+              latestCertificate={
+                latestCertificate ??
+                activePlayer.certificates.find((c) => c.planetId === currentPlanet.id) ??
+                null
+              }
+              nextTurnLabel={arrivalNextTurnLabel}
+              onContinueNextTurn={() => {
+                soundEngine.stopChampionsSong();
+                soundEngine.playClick();
+                advanceTurnOrNewRound();
+                setView('PLAYING');
+              }}
+              onContinueNextPlanet={handleContinueNextPlanet}
+              onReplayPlanet={handleReplayCurrentPlanet}
+              onOpenCollection={() => setView('COLLECTION')}
+              onOpenAwards={() => setView('AWARDS')}
+            />
+          );
+        })()}
 
         {view === 'MAP' && (
           <SolarMapScreen

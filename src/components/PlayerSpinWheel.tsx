@@ -127,7 +127,7 @@ export function PlayerSpinWheel({
   return (
     <section
       id="spinwheel-panel"
-      aria-label="6-Player Turn Spinwheel"
+      aria-label={`${count}-Player Turn Spinwheel`}
       className={`cosmic-panel relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border p-4 sm:p-5 transition-all ${
         needsSpin && !isSpinning
           ? 'border-amber-400/80 ring-1 ring-amber-400/30 shadow-[0_0_32px_rgba(251,191,36,0.1)]'
@@ -334,7 +334,7 @@ export function PlayerSpinWheel({
                       ? isDraftingTurns
                         ? `Spin for ${formatTurnOrdinal(nextTurnNumber)} Turn`
                         : `Start 1st Turn: ${shortWheelName(firstTurnPlayer.name)}`
-                      : `${formatTurnOrdinal(currentTurnSlot + 1)} Turn · Order Locked`}
+                      : `${formatTurnOrdinal(currentTurnSlot + 1)} Turn · Locked Until Sun`}
                 </span>
               </button>
 
@@ -354,8 +354,20 @@ export function PlayerSpinWheel({
           </div>
         </div>
 
-        {/* Right/Bottom: Compact 6-Player Roster with 3D Rocket Icons & Assigned Turn Order */}
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-6">
+        {/* Right/Bottom: Compact Player Roster with 3D Rocket Icons & Assigned Turn Order */}
+        <div
+          className={`grid flex-1 grid-cols-2 gap-2 ${
+            count === 2
+              ? 'sm:grid-cols-2'
+              : count === 3
+                ? 'sm:grid-cols-3'
+                : count === 4
+                  ? 'sm:grid-cols-2 xl:grid-cols-4'
+                  : count === 5
+                    ? 'sm:grid-cols-3 xl:grid-cols-5'
+                    : 'sm:grid-cols-3 xl:grid-cols-6'
+          }`}
+        >
           {players.map((player, idx) => {
             const turnSlot = turnOrder.indexOf(idx);
             const hasAssignedTurn = turnSlot !== -1;

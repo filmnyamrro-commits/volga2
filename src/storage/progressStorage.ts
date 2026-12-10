@@ -54,6 +54,8 @@ export function createInitialProgress(
     studentName: players[0].name,
     grade,
     players,
+    rosterPlayers: players,
+    playerCount: 6,
     activePlayerIndex: 0,
     score: 0,
     stars: 0,
@@ -128,12 +130,25 @@ export function loadProgress(): StudentProgress {
         ? Math.min(TOTAL_ROUTE_STEPS, parsed.currentStep)
         : 0;
 
-    // Ensure exactly 6 valid player profiles, each with their own independent route
+    const rawCount =
+      typeof parsed.playerCount === 'number' &&
+      Number.isInteger(parsed.playerCount) &&
+      parsed.playerCount >= 1 &&
+      parsed.playerCount <= 6
+        ? parsed.playerCount
+        : Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 6
+          ? parsed.players.length
+          : 6;
+
+    // Ensure 6 preserved roster player profiles, each with their own independent route
     const defaultPlayers = createDefaultPlayers(validGrade);
-    const players: PlayerProfile[] = defaultPlayers.map((def, idx) => {
-      const savedP = Array.isArray(parsed.players)
-        ? (parsed.players[idx] as Partial<PlayerProfile> | undefined)
-        : undefined;
+    const savedRosterSource = Array.isArray(parsed.rosterPlayers) ? parsed.rosterPlayers : [];
+    const savedActiveSource = Array.isArray(parsed.players) ? parsed.players : [];
+
+    const rosterPlayers: PlayerProfile[] = defaultPlayers.map((def, idx) => {
+      const savedP = (savedActiveSource[idx] ?? savedRosterSource[idx]) as
+        | Partial<PlayerProfile>
+        | undefined;
 
       if (!savedP) {
         if (idx === 0 && parsed.studentName) {
@@ -224,32 +239,58 @@ export function loadProgress(): StudentProgress {
       };
     });
 
-    const activePlayerIndex =
-      typeof parsed.activePlayerIndex === 'number' &&
-      parsed.activePlayerIndex >= 0 &&
-      parsed.activePlayerIndex < 6
-        ? parsed.activePlayerIndex
-        : 0;
-
-    const activePlayer = players[activePlayerIndex];
+    const players = rosterPlayers.slice(0, rawCount);
 
     const rawOrder = Array.isArray(parsed.turnOrder)
       ? parsed.turnOrder.filter(
-          (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 6
+          (n): n is number =>
+            typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < rawCount
         )
       : [];
-    const dedupedOrder = Array.from(new Set(rawOrder));
-    const savedSlot =
-      typeof parsed.currentTurnSlot === 'number' &&
-      parsed.currentTurnSlot >= 0 &&
-      parsed.currentTurnSlot < Math.max(1, dedupedOrder.length)
-        ? parsed.currentTurnSlot
-        : 0;
+    const dedupedOrder = rawCount === 1 ? [0] : Array.from(new Set(rawOrder));
+    let savedSlot =
+      rawCount === 1
+        ? 0
+        : typeof parsed.currentTurnSlot === 'number' &&
+            parsed.currentTurnSlot >= 0 &&
+            parsed.currentTurnSlot < Math.max(1, dedupedOrder.length)
+          ? parsed.currentTurnSlot
+          : 0;
+
+    const allReachedSun = players.every((p) => p.completedMissions.includes('sun'));
+    if (rawCount > 1 && dedupedOrder.length === rawCount && !allReachedSun) {
+      const slotPlayer = players[dedupedOrder[savedSlot]];
+      if (slotPlayer && slotPlayer.completedMissions.includes('sun')) {
+        for (let step = 1; step <= dedupedOrder.length; step++) {
+          const candidateSlot = (savedSlot + step) % dedupedOrder.length;
+          const candidate = players[dedupedOrder[candidateSlot]];
+          if (candidate && !candidate.completedMissions.includes('sun')) {
+            savedSlot = candidateSlot;
+            break;
+          }
+        }
+      }
+    }
+
+    const activePlayerIndex =
+      rawCount === 1
+        ? 0
+        : dedupedOrder.length === rawCount
+          ? dedupedOrder[savedSlot]
+          : typeof parsed.activePlayerIndex === 'number' &&
+              parsed.activePlayerIndex >= 0 &&
+              parsed.activePlayerIndex < rawCount
+            ? parsed.activePlayerIndex
+            : 0;
+
+    const activePlayer = players[activePlayerIndex];
 
     return {
       ...defaults,
       ...parsed,
       players,
+      rosterPlayers,
+      playerCount: rawCount,
       activePlayerIndex,
       studentName: activePlayer.name,
       grade: activePlayer.grade,

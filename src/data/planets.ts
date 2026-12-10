@@ -255,7 +255,7 @@ export const GRADE_CURRICULA: GradeInfo[] = [
     grade: 3,
     label: 'Grade 3',
     ageHint: 'Ages 8–9',
-    topics: ['Multiplication & Division', 'Fractions Intro', 'Time & Money', 'Perimeter & Place Value'],
+    topics: ['Multiplication & Division', 'Fractions Intro', 'Telling Time', 'Perimeter & Place Value'],
   },
   {
     grade: 4,

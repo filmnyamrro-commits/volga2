@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Rocket, RotateCcw, Users } from 'lucide-react';
+import { Rocket, RotateCcw, User, Users } from 'lucide-react';
 import { GRADE_CURRICULA, getPlanetById, PLANET_ORDER } from '../data/planets';
+import { createDefaultPlayers } from '../storage/progressStorage';
 import {
   GradeLevel,
   PlayerProfile,
@@ -14,7 +15,7 @@ import { Rocket3DThumb } from './Rocket3DThumb';
 
 interface SetupScreenProps {
   progress: StudentProgress;
-  onSavePlayersAndStart: (players: PlayerProfile[]) => void;
+  onSavePlayersAndStart: (players: PlayerProfile[], fullRoster: PlayerProfile[]) => void;
   onResetAdventure: () => void;
   onResetTurns: () => void;
 }
@@ -25,46 +26,62 @@ export function SetupScreen({
   onResetAdventure,
   onResetTurns,
 }: SetupScreenProps) {
-  const [playersDraft, setPlayersDraft] = useState<PlayerProfile[]>(() =>
-    progress.players.map((p) => ({ ...p }))
+  const [playerCount, setPlayerCount] = useState<number>(() =>
+    Math.max(1, Math.min(6, progress.playerCount ?? progress.players.length ?? 6))
   );
+  const [rosterDraft, setRosterDraft] = useState<PlayerProfile[]>(() => {
+    const defaults = createDefaultPlayers(progress.grade);
+    const savedRoster = progress.rosterPlayers ?? [];
+    return defaults.map((def, idx) => {
+      const existing = progress.players[idx] ?? savedRoster[idx];
+      return existing ? { ...existing } : def;
+    });
+  });
   const [previewGrade, setPreviewGrade] = useState<GradeLevel>(progress.grade);
   const [confirmReset, setConfirmReset] = useState(false);
   const [turnsResetNotice, setTurnsResetNotice] = useState(false);
 
+  const visiblePlayers = rosterDraft.slice(0, playerCount);
   const activeGradeInfo =
     GRADE_CURRICULA.find((g) => g.grade === previewGrade) ?? GRADE_CURRICULA[0];
   const currentPlanet = getPlanetById(progress.currentPlanetId);
   const mercury = getPlanetById('mercury');
 
   const updatePlayerName = (idx: number, name: string) => {
-    setPlayersDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, name } : p)));
+    setRosterDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, name } : p)));
   };
 
   const updatePlayerGrade = (idx: number, grade: GradeLevel) => {
     setPreviewGrade(grade);
-    setPlayersDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, grade } : p)));
+    setRosterDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, grade } : p)));
   };
 
   const setAllGrades = (grade: GradeLevel) => {
     setPreviewGrade(grade);
-    setPlayersDraft((prev) => prev.map((p) => ({ ...p, grade })));
+    setRosterDraft((prev) => prev.map((p) => ({ ...p, grade })));
   };
 
   const cyclePlayerShip = (idx: number) => {
-    setPlayersDraft((prev) =>
+    setRosterDraft((prev) =>
       prev.map((p, i) => (i === idx ? { ...p, shipVariant: (p.shipVariant + 1) % 6 } : p))
     );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = playersDraft.map((p, idx) => ({
+    const cleanedRoster = rosterDraft.map((p, idx) => ({
       ...p,
       name: p.name.trim() || `Player ${idx + 1}`,
     }));
-    onSavePlayersAndStart(cleaned);
+    onSavePlayersAndStart(cleanedRoster.slice(0, playerCount), cleanedRoster);
   };
+
+  const playerCardsGridClass =
+    playerCount === 1
+      ? 'grid grid-cols-1 max-w-md'
+      : playerCount === 2
+        ? 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+        : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -76,22 +93,22 @@ export function SetupScreen({
         />
         <div className="flex flex-col justify-center lg:col-span-7">
           <p className="text-sm font-medium text-sky-300">
-            6-Player Space Math Crew <span aria-hidden="true">·</span> Grades 1 to 6
+            {playerCount === 1 ? 'Solo Space Math Explorer' : `${playerCount}-Player Space Math Crew`}{' '}
+            <span aria-hidden="true">·</span> Grades 1 to 6
           </p>
           <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl text-balance">
             Blast Off From Mercury to The Moon & The Sun
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
-            Every player flies their own Starship route from Mercury through Uranus, then to The
-            Moon and The Sun! Spin the 6-player wheel above the stage to set all 6 turns, then
-            answer math questions for that player’s grade—every right answer boosts their route 1
-            step closer (+{STEP_PERCENT}%), and a wrong answer drifts 1 step farther away (-{STEP_PERCENT}%).
+            {playerCount === 1
+              ? `Fly solo from Mercury through Uranus, then to The Moon and The Sun! Answer math questions for your grade—every right answer boosts your rocket 1 step closer (+${STEP_PERCENT}%), and a wrong answer drifts 1 step farther away (-${STEP_PERCENT}%).`
+              : `Every player flies their own Starship route from Mercury through Uranus, then to The Moon and The Sun! Spin the wheel above the stage to set all ${playerCount} turns, then answer math questions for that player’s grade (+${STEP_PERCENT}% forward, -${STEP_PERCENT}% back).`}
           </p>
 
           {progress.hasStarted && (
             <div className="mt-5 flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-sm text-slate-300">
               <span>
-                Active Turn: <strong className="text-white">{progress.studentName}</strong> on{' '}
+                Active Explorer: <strong className="text-white">{progress.studentName}</strong> on{' '}
                 {currentPlanet.name} ({Math.min(100, progress.currentStep * STEP_PERCENT)}%)
               </span>
               <span aria-hidden="true">·</span>
@@ -123,12 +140,12 @@ export function SetupScreen({
           <p className="mt-1 text-xs text-slate-400 text-center">
             {progress.hasStarted
               ? `${currentPlanet.subtitle} · ${Math.max(0, TOTAL_ROUTE_STEPS - progress.currentStep)} steps to orbit`
-              : 'Every player begins their personal route at Mercury'}
+              : 'Begin your personal route at Mercury'}
           </p>
         </div>
       </section>
 
-      {/* 6-Player Crew & Grade Roster Form */}
+      {/* Player Count, Crew & Grade Roster Form */}
       <form
         onSubmit={handleSubmit}
         className="cosmic-panel rounded-2xl border border-slate-700/75 p-6 sm:p-8 space-y-6"
@@ -136,17 +153,23 @@ export function SetupScreen({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
             <h2 className="flex items-center gap-2 font-display text-xl font-bold text-white">
-              <Users className="h-5 w-5 text-sky-400" aria-hidden="true" />
-              <span>6-Player Crew Setup</span>
+              {playerCount === 1 ? (
+                <User className="h-5 w-5 text-sky-400" aria-hidden="true" />
+              ) : (
+                <Users className="h-5 w-5 text-sky-400" aria-hidden="true" />
+              )}
+              <span>Player Crew Setup</span>
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Enter the 6 players for the spinwheel and choose each player’s grade (Grades 1–6).
+              Choose how many people are playing (1 for Solo, or 2–6 with the Turn Spinwheel).
             </p>
           </div>
 
           {/* Quick Set All Grades */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-400">Set all players:</span>
+            <span className="text-xs font-medium text-slate-400">
+              {playerCount === 1 ? 'Quick grade:' : 'Set all players:'}
+            </span>
             {GRADE_CURRICULA.map((g) => (
               <button
                 key={g.grade}
@@ -164,86 +187,123 @@ export function SetupScreen({
           </div>
         </div>
 
-        {/* 6 Player Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {playersDraft.map((player, idx) => {
+        {/* How Many People Are Playing Selector (1–6) */}
+        <div className="rounded-xl border border-slate-800 bg-[#080D1B]/90 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-display text-sm font-bold text-white">
+                How many people are playing?
+              </p>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {playerCount === 1
+                  ? 'Solo mode selected — the turn spinwheel is hidden so you can fly right away.'
+                  : `${playerCount}-player mode selected — spin the wheel to set everyone’s turn order.`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Number of players">
+              {[1, 2, 3, 4, 5, 6].map((count) => {
+                const selected = playerCount === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPlayerCount(count)}
+                    className={`rounded-xl border px-3.5 py-2 font-display text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                      selected
+                        ? 'border-amber-400 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
+                        : 'border-slate-700 bg-[#0D1326] text-slate-200 hover:border-sky-400/70 hover:text-white'
+                    }`}
+                  >
+                    {count === 1 ? '1 (Alone)' : `${count} Players`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Player Cards (1 to 6) */}
+        <div className={playerCardsGridClass}>
+          {visiblePlayers.map((player, idx) => {
             const pPlanet = getPlanetById(player.currentPlanetId);
             return (
-            <div
-              key={player.id}
-              className="rounded-xl border border-slate-800 bg-[#080D1B] p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300">
-                  <span
-                    className="inline-block h-3 w-3 rounded-full"
-                    style={{ backgroundColor: player.color }}
-                    aria-hidden="true"
-                  />
-                  Crew Slot {idx + 1}
-                </span>
-                <span className="font-mono-tabular text-xs text-slate-400">
-                  {pPlanet.name} · {Math.min(100, player.currentStep * STEP_PERCENT)}%
-                </span>
-              </div>
-
-              <div>
-                <label htmlFor={`player-name-${idx}`} className="sr-only">
-                  Player {idx + 1} Name
-                </label>
-                <input
-                  id={`player-name-${idx}`}
-                  type="text"
-                  maxLength={18}
-                  value={player.name}
-                  onChange={(e) => updatePlayerName(idx, e.target.value)}
-                  placeholder={`Player ${idx + 1}`}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor={`player-grade-${idx}`}
-                  className="text-xs font-medium text-slate-400"
-                >
-                  Math Grade:
-                </label>
-                <select
-                  id={`player-grade-${idx}`}
-                  value={player.grade}
-                  onChange={(e) => updatePlayerGrade(idx, Number(e.target.value) as GradeLevel)}
-                  className="rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-1.5 text-xs font-semibold text-sky-300 focus:border-amber-400 focus:outline-none"
-                >
-                  {GRADE_CURRICULA.map((g) => (
-                    <option key={g.grade} value={g.grade}>
-                      {g.label} ({g.ageHint})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Rocket3DThumb
-                    variant={player.shipVariant}
-                    color={player.color}
-                    sizeClass="h-9 w-6 shrink-0"
-                    alt={`${SHIP_NAMES[player.shipVariant % 6]} 3D Preview`}
-                  />
-                  <span className="truncate text-xs font-medium text-slate-300">
-                    {SHIP_NAMES[player.shipVariant % 6]}
+              <div
+                key={player.id}
+                className="rounded-xl border border-slate-800 bg-[#080D1B] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300">
+                    <span
+                      className="inline-block h-3 w-3 rounded-full"
+                      style={{ backgroundColor: player.color }}
+                      aria-hidden="true"
+                    />
+                    {playerCount === 1 ? 'Solo Explorer' : `Crew Slot ${idx + 1}`}
+                  </span>
+                  <span className="font-mono-tabular text-xs text-slate-400">
+                    {pPlanet.name} · {Math.min(100, player.currentStep * STEP_PERCENT)}%
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => cyclePlayerShip(idx)}
-                  className="shrink-0 rounded-md border border-slate-700 bg-[#0D1326] px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-400 whitespace-nowrap"
-                >
-                  Change Ship
-                </button>
+
+                <div>
+                  <label htmlFor={`player-name-${idx}`} className="sr-only">
+                    Player {idx + 1} Name
+                  </label>
+                  <input
+                    id={`player-name-${idx}`}
+                    type="text"
+                    maxLength={18}
+                    value={player.name}
+                    onChange={(e) => updatePlayerName(idx, e.target.value)}
+                    placeholder={`Player ${idx + 1}`}
+                    className="w-full rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor={`player-grade-${idx}`}
+                    className="text-xs font-medium text-slate-400"
+                  >
+                    Math Grade:
+                  </label>
+                  <select
+                    id={`player-grade-${idx}`}
+                    value={player.grade}
+                    onChange={(e) => updatePlayerGrade(idx, Number(e.target.value) as GradeLevel)}
+                    className="rounded-lg border border-slate-700 bg-[#0D1326] px-3 py-1.5 text-xs font-semibold text-sky-300 focus:border-amber-400 focus:outline-none"
+                  >
+                    {GRADE_CURRICULA.map((g) => (
+                      <option key={g.grade} value={g.grade}>
+                        {g.label} ({g.ageHint})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Rocket3DThumb
+                      variant={player.shipVariant}
+                      color={player.color}
+                      sizeClass="h-9 w-6 shrink-0"
+                      alt={`${SHIP_NAMES[player.shipVariant % 6]} 3D Preview`}
+                    />
+                    <span className="truncate text-xs font-medium text-slate-300">
+                      {SHIP_NAMES[player.shipVariant % 6]}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => cyclePlayerShip(idx)}
+                    className="shrink-0 rounded-md border border-slate-700 bg-[#0D1326] px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-400 whitespace-nowrap"
+                  >
+                    Change Ship
+                  </button>
+                </div>
               </div>
-            </div>
             );
           })}
         </div>
@@ -283,7 +343,7 @@ export function SetupScreen({
 
           {progress.hasStarted && (
             <div className="flex flex-wrap items-center gap-3">
-              {(progress.turnOrder?.length ?? 0) > 0 ? (
+              {playerCount > 1 && (progress.turnOrder?.length ?? 0) > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -296,6 +356,7 @@ export function SetupScreen({
                   <span>Reset Turns</span>
                 </button>
               ) : (
+                playerCount > 1 &&
                 turnsResetNotice && (
                   <span className="text-xs font-semibold text-emerald-300">
                     Turns reset! Spin again on mission launch.

@@ -121,15 +121,28 @@ export function QuestionDeck({
         ? 'bg-amber-400'
         : 'bg-sky-400';
 
+  const isSolo = players.length === 1;
   const allReachedSun = players.every((p) => p.completedMissions.includes('sun'));
   const hasLockedOrder = turnOrder.length >= players.length && !allReachedSun;
+  let nextSlot = turnOrder.length > 0 ? (currentTurnSlot + 1) % turnOrder.length : 0;
+  if (hasLockedOrder && turnOrder.length > 0) {
+    for (let step = 1; step <= turnOrder.length; step++) {
+      const candidateSlot = (currentTurnSlot + step) % turnOrder.length;
+      const candidatePlayer = players[turnOrder[candidateSlot]];
+      if (candidatePlayer && !candidatePlayer.completedMissions.includes('sun')) {
+        nextSlot = candidateSlot;
+        break;
+      }
+    }
+  }
   const shouldContinueSameOrder =
-    turnOrder.length > 0 && (currentTurnSlot + 1 < turnOrder.length || hasLockedOrder);
-  const nextSlot = turnOrder.length > 0 ? (currentTurnSlot + 1) % turnOrder.length : 0;
+    turnOrder.length > 0 && (hasLockedOrder || currentTurnSlot + 1 < turnOrder.length);
   const nextPlayer = shouldContinueSameOrder ? players[turnOrder[nextSlot]] : null;
-  const nextTurnButtonLabel = nextPlayer
-    ? `Next: ${nextPlayer.name} (${formatTurnOrdinal(nextSlot + 1)} Turn)`
-    : 'New Journey · Spin Wheel';
+  const nextTurnButtonLabel = isSolo
+    ? 'Next Question'
+    : nextPlayer
+      ? `Next: ${nextPlayer.name} (${formatTurnOrdinal(nextSlot + 1)} Turn)`
+      : 'New Journey · Spin Wheel';
 
   if (needsSpin) {
     const allTurnsAssigned = turnOrder.length >= players.length;
@@ -154,7 +167,7 @@ export function QuestionDeck({
           </div>
           <h3 className="mt-3 font-display text-lg font-extrabold text-white lg:text-2xl text-balance">
             {allTurnsAssigned
-              ? 'All 6 Turns Ready! Launch 1st Turn'
+              ? `All ${players.length} Turns Ready! Launch 1st Turn`
               : `Spin the Wheel for ${formatTurnOrdinal(nextTurnNumber)} Turn`}
           </h3>
           <p className="mt-1.5 max-w-lg text-xs sm:text-sm leading-relaxed text-slate-300">
@@ -162,7 +175,7 @@ export function QuestionDeck({
               <>
                 Every astronaut has a turn!{' '}
                 <strong className="text-amber-300">{firstPlayer.name}</strong> goes 1st. Start
-                when ready—the 20-second timer begins right away.
+                when ready—the timer begins right away (20s standard, 40s for hard questions).
               </>
             ) : lastSpunPlayer ? (
               <>
@@ -175,14 +188,18 @@ export function QuestionDeck({
             ) : (
               <>
                 Spin the wheel above for each player until all {players.length} astronauts
-                receive their 1st through 6th turn!
+                receive their 1st through {formatTurnOrdinal(players.length)} turn!
               </>
             )}
           </p>
         </div>
 
-        {/* Live 6-Slot Turn Order Board */}
-        <div className="my-4 grid grid-cols-2 gap-2 xl:grid-cols-3">
+        {/* Live Turn Order Board */}
+        <div
+          className={`my-4 grid gap-2 ${
+            players.length <= 4 ? 'grid-cols-2' : 'grid-cols-2 xl:grid-cols-3'
+          }`}
+        >
           {players.map((_, slotIdx) => {
             const assignedPlayerIdx = turnOrder[slotIdx];
             const assignedPlayer =
@@ -297,9 +314,11 @@ export function QuestionDeck({
         {/* Question Header Metadata + 20s Timer */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
           <div className="flex items-center gap-2">
-            <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono-tabular text-xs font-bold text-amber-300">
-              {formatTurnOrdinal(currentTurnSlot + 1)} Turn
-            </span>
+            {!isSolo && (
+              <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono-tabular text-xs font-bold text-amber-300">
+                {formatTurnOrdinal(currentTurnSlot + 1)} Turn
+              </span>
+            )}
             <span className="font-semibold text-amber-300">{activePlayerName}</span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-sky-300">Grade {question.grade}</span>
@@ -308,6 +327,11 @@ export function QuestionDeck({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {question.difficulty === 'hard' && (
+              <span className="rounded-md border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-amber-300">
+                Hard · {totalSeconds}s
+              </span>
+            )}
             <span className={`inline-flex items-center gap-1.5 font-mono-tabular text-sm font-bold ${timerColor}`}>
               <Clock className="h-4 w-4" aria-hidden="true" />
               <span>{timeLeft}s</span>

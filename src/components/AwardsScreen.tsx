@@ -30,36 +30,50 @@ export function AwardsScreen({ progress, onSelectPlayer }: AwardsScreenProps) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      {/* 6-Player Awards Switcher */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        {progress.players.map((player, idx) => {
-          const selected = idx === progress.activePlayerIndex;
-          return (
-            <button
-              key={player.id}
-              type="button"
-              onClick={() => onSelectPlayer(idx)}
-              className={`flex flex-col rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                selected
-                  ? 'border-amber-400 bg-[#121A36]'
-                  : 'border-slate-800 bg-[#0B1020] hover:border-slate-600'
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white truncate">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: player.color }}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{player.name}</span>
-              </span>
-              <span className="mt-1 font-mono-tabular text-[11px] text-slate-400">
-                {player.stars} ★ · {player.score} pts
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Multi-Player Awards Switcher */}
+      {progress.players.length > 1 && (
+        <div
+          className={`grid grid-cols-2 gap-2.5 ${
+            progress.players.length === 2
+              ? 'sm:grid-cols-2'
+              : progress.players.length === 3
+                ? 'sm:grid-cols-3'
+                : progress.players.length === 4
+                  ? 'sm:grid-cols-4'
+                  : progress.players.length === 5
+                    ? 'sm:grid-cols-3 lg:grid-cols-5'
+                    : 'sm:grid-cols-3 lg:grid-cols-6'
+          }`}
+        >
+          {progress.players.map((player, idx) => {
+            const selected = idx === progress.activePlayerIndex;
+            return (
+              <button
+                key={player.id}
+                type="button"
+                onClick={() => onSelectPlayer(idx)}
+                className={`flex flex-col rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  selected
+                    ? 'border-amber-400 bg-[#121A36]'
+                    : 'border-slate-800 bg-[#0B1020] hover:border-slate-600'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white truncate">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: player.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{player.name}</span>
+                </span>
+                <span className="mt-1 font-mono-tabular text-[11px] text-slate-400">
+                  {player.stars} ★ · {player.score} pts
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Header & Player Lifetime Stats */}
       <section className="rounded-2xl border border-slate-800 bg-[#0B1020] p-6 sm:p-8">
