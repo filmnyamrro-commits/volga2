@@ -42,11 +42,11 @@ interface QuestionDeckProps {
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 
 function getCheerPhrase(streak: number): string {
-  if (streak >= 5) return 'Wonderfullllll!';
-  if (streak === 4) return 'Amazing!';
-  if (streak === 3) return 'Great!';
-  if (streak === 2) return 'Nicee!';
-  return 'Wowww!';
+  if (streak >= 5) return 'Wonderful!!!!!!!';
+  if (streak === 4) return 'Amazingggggg!!!';
+  if (streak === 3) return 'Good!';
+  if (streak === 2) return 'Great!';
+  return 'Wowwww!';
 }
 
 function getWrongPhrase(wrongStreak: number): string {

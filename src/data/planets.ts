@@ -243,19 +243,19 @@ export const GRADE_CURRICULA: GradeInfo[] = [
     grade: 1,
     label: 'Grade 1',
     ageHint: 'Ages 6–7',
-    topics: ['Addition & Subtraction up to 100', 'Counting & Skip Counting', 'Simple Patterns', 'Basic Shapes'],
+    topics: ['Addition & Subtraction up to 100', 'Counting & Skip Counting', 'Number Patterns', 'Missing Numbers'],
   },
   {
     grade: 2,
     label: 'Grade 2',
     ageHint: 'Ages 7–8',
-    topics: ['Larger Addition & Subtraction', 'Basic Multiplication & Division', 'Number Patterns', 'Measurement'],
+    topics: ['Larger Addition & Subtraction', 'Basic Multiplication & Division', 'Number Patterns', 'Measurement Math'],
   },
   {
     grade: 3,
     label: 'Grade 3',
     ageHint: 'Ages 8–9',
-    topics: ['Multiplication & Division', 'Fractions Intro', 'Telling Time', 'Perimeter & Place Value'],
+    topics: ['Multiplication & Division', 'Fractions Intro', 'Time Math (Hours & Minutes)', 'Perimeter & Place Value'],
   },
   {
     grade: 4,

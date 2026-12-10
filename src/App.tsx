@@ -1011,7 +1011,7 @@ export default function App() {
                 </span>
                 {activeQuestionLevel === 'mix' ? (
                   <span className="rounded-md border border-sky-400/50 bg-sky-500/15 px-2 py-1 font-display text-xs font-bold text-sky-200 whitespace-nowrap">
-                    Mixed (Auto)
+                    Auto-Mix Levels
                   </span>
                 ) : (
                   <button
@@ -1019,7 +1019,7 @@ export default function App() {
                     onClick={() => handleSelectQuestionLevel('mix')}
                     className="rounded-lg border border-sky-400/50 bg-sky-500/10 px-2 py-1 font-display text-xs font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
                   >
-                    Mix
+                    Mix Levels
                   </button>
                 )}
                 {MISSION_LEVEL_TABS.map((tab) => {

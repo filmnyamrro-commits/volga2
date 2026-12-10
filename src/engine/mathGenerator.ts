@@ -166,33 +166,18 @@ function generateGrade1(difficulty: QuestionDifficulty): MathQuestion {
         'easy'
       );
     }
-    const shapes: Array<{
-      shape: 'triangle' | 'square' | 'rectangle' | 'circle';
-      name: string;
-      sides: number;
-      color: string;
-    }> = [
-      { shape: 'triangle', name: 'Triangle', sides: 3, color: '#38BDF8' },
-      { shape: 'square', name: 'Square', sides: 4, color: '#F59E0B' },
-      { shape: 'rectangle', name: 'Rectangle', sides: 4, color: '#10B981' },
-      { shape: 'circle', name: 'Circle', sides: 0, color: '#FB7185' },
-    ];
-    const chosen = pick(shapes);
+    const a = randInt(2, 9);
+    const b = randInt(2, 6);
+    const total = a * 10 + b;
     return makeQuestion(
       1,
-      'Basic Shapes',
-      `g1-e-shape-${chosen.shape}`,
-      `What is the name of this shape?`,
-      chosen.name,
-      buildOptions(
-        chosen.name,
-        shapes.filter((s) => s.name !== chosen.name).map((s) => s.name),
-        () => pick(shapes).name
-      ),
-      `This shape is a ${chosen.name}—it has ${
-        chosen.sides === 0 ? '0 straight sides and is round' : `${chosen.sides} straight sides`
-      }.`,
-      { type: 'shape', shape: chosen.shape, color: chosen.color },
+      'Counting Tens & Ones',
+      `g1-e-tens-${a}-${b}`,
+      `What is ${a * 10} + ${b}?`,
+      String(total),
+      numericOptions(total, false, 1),
+      `Add ${a * 10} + ${b} = ${total}.`,
+      undefined,
       'easy'
     );
   }
@@ -253,23 +238,18 @@ function generateGrade1(difficulty: QuestionDifficulty): MathQuestion {
         'medium'
       );
     }
-    const items = pick([
-      ['Star', 'Moon'],
-      ['Sun', 'Planet'],
-      ['Rocket', 'Comet'],
-    ]);
-    const seq = [items[0], items[1], items[0], items[1], items[0]];
-    const ans = items[1];
+    const step = pick([2, 3, 4]);
+    const start = randInt(10, 30);
+    const seq = [start, start + step, start + step * 2, start + step * 3];
+    const ans = start + step * 4;
     return makeQuestion(
       1,
-      'Simple Patterns',
-      `g1-m-pat-${items[0]}`,
-      `What comes next in the pattern? ${seq.join(' · ')} · ___`,
-      ans,
-      buildOptions(ans, [items[0], 'Asteroid', 'Galaxy'], () =>
-        pick(['Star', 'Moon', 'Sun', 'Planet', 'Rocket', 'Comet'])
-      ),
-      `The pattern repeats ${items[0]}, ${items[1]}. After ${items[0]} comes ${ans}!`,
+      'Number Patterns',
+      `g1-m-pat-${start}-${step}`,
+      `What number comes next? ${seq.join(', ')}, ___`,
+      String(ans),
+      numericOptions(ans, false, step),
+      `Each number adds ${step}. ${seq[3]} + ${step} = ${ans}.`,
       undefined,
       'medium'
     );
@@ -651,27 +631,18 @@ function generateGrade3(difficulty: QuestionDifficulty): MathQuestion {
         'easy'
       );
     }
-    const hours = randInt(1, 11);
-    const minutes = pick([0, 30]);
-    const minStr = minutes === 0 ? '00' : '30';
-    const ans = `${hours}:${minStr}`;
+    const divisor = pick([2, 3, 4, 5]);
+    const quotient = randInt(2, 8);
+    const dividend = divisor * quotient;
     return makeQuestion(
       3,
-      'Reading Time',
-      `g3-e-time-${hours}-${minutes}`,
-      `What time is shown on this spacecraft clock?`,
-      ans,
-      buildOptions(
-        ans,
-        [
-          `${hours}:${minutes === 30 ? '00' : '30'}`,
-          `${hours === 12 ? 1 : hours + 1}:${minStr}`,
-          `${hours}:15`,
-        ],
-        () => `${randInt(1, 12)}:${pick(['00', '30'])}`
-      ),
-      `The hour hand points to ${hours} and the minute hand points to ${minutes} minutes, so the time is ${ans}.`,
-      { type: 'clock', hours, minutes },
+      'Division',
+      `g3-e-div-${dividend}-${divisor}`,
+      `What is ${dividend} ÷ ${divisor}?`,
+      String(quotient),
+      numericOptions(quotient, false, 1),
+      `Think: ${divisor} × ${quotient} = ${dividend}, so ${dividend} ÷ ${divisor} = ${quotient}.`,
+      undefined,
       'easy'
     );
   }
@@ -928,24 +899,21 @@ function generateGrade4(difficulty: QuestionDifficulty): MathQuestion {
       );
     }
     if (kind === 2) {
-      const anglePick = pick([
-        { deg: 45, type: 'Acute angle' },
-        { deg: 90, type: 'Right angle' },
-        { deg: 130, type: 'Obtuse angle' },
-      ]);
+      const partAngle = pick([25, 30, 35, 40, 45, 55, 60]);
+      const otherAngle = 90 - partAngle;
       return makeQuestion(
         4,
-        'Geometry Angles',
-        `g4-e-angle-${anglePick.deg}`,
-        `An angle measures ${anglePick.deg}°. What kind of angle is this?`,
-        anglePick.type,
+        'Angle Math',
+        `g4-e-angle-${partAngle}`,
+        `A right angle measures 90°. If one part is ${partAngle}°, how many degrees is the other part?`,
+        `${otherAngle}°`,
         buildOptions(
-          anglePick.type,
-          ['Acute angle', 'Right angle', 'Obtuse angle', 'Straight angle'],
-          () => 'Reflex angle'
+          `${otherAngle}°`,
+          [`${otherAngle + 10}°`, `${Math.max(10, otherAngle - 10)}°`, `${180 - partAngle}°`],
+          () => `${randInt(15, 80)}°`
         ),
-        `Angles less than 90° are acute, exactly 90° are right, and between 90° and 180° are obtuse.`,
-        { type: 'angle', degrees: anglePick.deg, label: `${anglePick.deg}°` },
+        `Subtract from 90°: 90° - ${partAngle}° = ${otherAngle}°.`,
+        { type: 'angle', degrees: partAngle, label: `${partAngle}°` },
         'easy'
       );
     }

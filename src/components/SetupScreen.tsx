@@ -274,11 +274,11 @@ export function SetupScreen({
             <div>
               <p className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
                 <Gauge className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                <span>Question Level</span>
+                <span>Math Level (Math Questions Only)</span>
               </p>
               <p className="mt-0.5 text-xs text-slate-400">
                 {questionLevel === 'mix'
-                  ? 'No level picked — questions automatically mix Easy (20s), Medium (30s), Hard (40s), and Impossible (50s).'
+                  ? 'No level picked — math questions automatically mix Easy (20s), Medium (30s), Hard (40s), and Impossible (50s).'
                   : `Locked to ${questionLevel.charAt(0).toUpperCase() + questionLevel.slice(1)} (${
                       questionLevel === 'impossible'
                         ? '50 seconds'
@@ -287,7 +287,7 @@ export function SetupScreen({
                           : questionLevel === 'medium'
                             ? '30 seconds'
                             : '20 seconds'
-                    }). Click again to switch back to Mix.`}
+                    }). Click again to unpick.`}
               </p>
             </div>
 

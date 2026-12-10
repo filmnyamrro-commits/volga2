@@ -117,17 +117,18 @@ export function LevelScreen({
           <div>
             <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-300">
               <Gauge className="h-4 w-4" aria-hidden="true" />
-              <span>Question Difficulty Level · Grade {activeGrade}</span>
+              <span>Math Only · Grade {activeGrade} Difficulty Level</span>
             </p>
             <h1 className="mt-1.5 font-display text-2xl font-extrabold text-white sm:text-4xl text-balance">
               Choose Your Math Level
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-              Pick <strong className="text-emerald-300">Easy</strong>,{' '}
+              All questions are <strong className="text-white">100% pure math</strong>. Pick{' '}
+              <strong className="text-emerald-300">Easy</strong>,{' '}
               <strong className="text-sky-300">Medium</strong>,{' '}
               <strong className="text-orange-300">Hard</strong>, or{' '}
               <strong className="text-rose-300">Impossible</strong>—or leave them unpicked to{' '}
-              <strong className="text-amber-300">mix all four levels automatically</strong>!
+              <strong className="text-amber-300">mix all four math levels automatically</strong>!
             </p>
           </div>
 
@@ -142,13 +143,13 @@ export function LevelScreen({
             <div className="text-xs">
               <p className="font-bold text-white">
                 {isMixed
-                  ? 'Active Mode: Mixed (Auto)'
+                  ? 'Active: All Math Levels (Auto-Mix)'
                   : `Selected: ${questionLevel.charAt(0).toUpperCase() + questionLevel.slice(1)}`}
               </p>
               <p className="text-[11px] text-slate-400">
                 {isMixed
-                  ? 'No level picked — shuffling Easy, Medium, Hard & Impossible'
-                  : 'Click the card again or use Mix All to unpick'}
+                  ? 'No level picked — shuffling Easy, Medium, Hard & Impossible math'
+                  : 'Click the card again or use Unpick Level to switch back'}
               </p>
             </div>
           </div>
