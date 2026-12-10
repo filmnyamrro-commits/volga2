@@ -8,10 +8,19 @@ import { Rocket3DThumb } from './Rocket3DThumb';
 interface PlayerSpinWheelProps {
   players: PlayerProfile[];
   activePlayerIndex: number;
-  roundPlayedIndices: number[];
+  turnOrder: number[];
+  currentTurnSlot: number;
   needsSpin: boolean;
   disabled: boolean;
   onPlayerSelected: (index: number) => void;
+  onStartRound: () => void;
+}
+
+export function formatTurnOrdinal(turnNumber: number): string {
+  if (turnNumber === 1) return '1st';
+  if (turnNumber === 2) return '2nd';
+  if (turnNumber === 3) return '3rd';
+  return `${turnNumber}th`;
 }
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -54,10 +63,12 @@ function shortWheelName(name: string): string {
 export function PlayerSpinWheel({
   players,
   activePlayerIndex,
-  roundPlayedIndices,
+  turnOrder,
+  currentTurnSlot,
   needsSpin,
   disabled,
   onPlayerSelected,
+  onStartRound,
 }: PlayerSpinWheelProps) {
   const [rotation, setRotation] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -69,17 +80,30 @@ export function PlayerSpinWheel({
 
   const eligibleIndices = players
     .map((_, idx) => idx)
-    .filter((idx) => !roundPlayedIndices.includes(idx));
-  const remainingCount = eligibleIndices.length > 0 ? eligibleIndices.length : count;
+    .filter((idx) => !turnOrder.includes(idx));
+  const isDraftingTurns = turnOrder.length < count;
+  const allTurnsAssigned = turnOrder.length >= count;
+  const remainingCount = eligibleIndices.length;
 
-  const handleSpin = () => {
-    if (isSpinning || disabled) return;
+  const lastAssignedIdx = turnOrder.length > 0 ? turnOrder[turnOrder.length - 1] : null;
+  const lastAssignedPlayer = lastAssignedIdx !== null ? players[lastAssignedIdx] : null;
+  const nextTurnNumber = turnOrder.length + 1;
+  const firstTurnPlayer = turnOrder.length > 0 ? players[turnOrder[0]] : players[0];
+
+  const handleActionClick = () => {
+    if (isSpinning) return;
+    if (needsSpin && allTurnsAssigned) {
+      soundEngine.playClick();
+      onStartRound();
+      return;
+    }
+    if (disabled || eligibleIndices.length === 0) return;
+
     setIsSpinning(true);
     soundEngine.playSpin();
 
-    // Only pick from players who have NOT had their turn in the current round
-    const pool = eligibleIndices.length > 0 ? eligibleIndices : players.map((_, i) => i);
-    const chosenIndex = pool[Math.floor(Math.random() * pool.length)];
+    // Only pick from players who do NOT have a turn slot yet in this round
+    const chosenIndex = eligibleIndices[Math.floor(Math.random() * eligibleIndices.length)];
 
     const wedgeCenterAngle = chosenIndex * sliceAngle + sliceAngle / 2;
     const targetMod = (360 - wedgeCenterAngle) % 360;
@@ -95,6 +119,8 @@ export function PlayerSpinWheel({
       onPlayerSelected(chosenIndex);
     }, 2100);
   };
+
+  const canClickButton = !isSpinning && (needsSpin && allTurnsAssigned ? true : !disabled);
 
   return (
     <section
@@ -180,15 +206,19 @@ export function PlayerSpinWheel({
                 const end = start + sliceAngle;
                 const mid = start + sliceAngle / 2;
                 const labelPos = polarToCartesian(110, 110, 64, mid);
-                const alreadyWent =
-                  roundPlayedIndices.includes(idx) && !(!needsSpin && idx === activePlayerIndex);
+                const assignedSlot = turnOrder.indexOf(idx);
+                const alreadyAssigned = assignedSlot !== -1;
+                const isDimmed =
+                  needsSpin
+                    ? alreadyAssigned && idx !== lastAssignedIdx
+                    : assignedSlot !== -1 && assignedSlot < currentTurnSlot;
 
                 return (
                   <g key={player.id}>
                     <path
                       d={describeWedge(110, 110, 99, start, end)}
                       fill={player.color}
-                      fillOpacity={alreadyWent ? 0.34 : 1}
+                      fillOpacity={isDimmed ? 0.34 : 1}
                       stroke="#080D1B"
                       strokeWidth="2.5"
                     />
@@ -196,7 +226,7 @@ export function PlayerSpinWheel({
                       x={labelPos.x}
                       y={labelPos.y}
                       fill="#FFFFFF"
-                      fillOpacity={alreadyWent ? 0.55 : 1}
+                      fillOpacity={isDimmed ? 0.55 : 1}
                       fontSize="11.5"
                       fontWeight="800"
                       fontFamily="Plus Jakarta Sans, sans-serif"
@@ -223,32 +253,50 @@ export function PlayerSpinWheel({
           <div className="flex flex-1 flex-col items-center text-center sm:items-start sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-xs font-semibold text-sky-300">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>6-Player Wheel</span>
+              <span>Turn Order Wheel</span>
               <span className="text-slate-500" aria-hidden="true">·</span>
               <span className="font-mono-tabular text-slate-300">
-                {remainingCount}/{count} left
+                {needsSpin
+                  ? `${turnOrder.length}/${count} spun`
+                  : `Turn ${currentTurnSlot + 1}/${count}`}
               </span>
             </div>
 
             {isSpinning ? (
               <p className="mt-1 font-display text-lg font-bold text-white">
-                Choosing astronaut...
+                Picking {formatTurnOrdinal(nextTurnNumber)} turn...
               </p>
             ) : needsSpin ? (
-              <div className="mt-1">
-                <p className="text-xs font-semibold text-amber-300">
-                  {roundPlayedIndices.length === 0
-                    ? 'New Round · All 6 ready'
-                    : `${roundPlayedIndices.length}/${count} played this round`}
-                </p>
-                <p className="font-display text-base sm:text-lg font-extrabold text-white">
-                  Spin to pick next player
-                </p>
-              </div>
+              isDraftingTurns ? (
+                <div className="mt-1">
+                  <p className="text-xs font-semibold text-amber-300">
+                    {lastAssignedPlayer
+                      ? `${lastAssignedPlayer.name} got ${formatTurnOrdinal(turnOrder.length)} turn!`
+                      : `New Round · ${remainingCount} players left`}
+                  </p>
+                  <p className="font-display text-base sm:text-lg font-extrabold text-white">
+                    {turnOrder.length === 0
+                      ? 'Spin for 1st turn'
+                      : `Spin again for ${formatTurnOrdinal(nextTurnNumber)} turn`}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-1">
+                  <p className="text-xs font-semibold text-emerald-300">
+                    {lastAssignedPlayer
+                      ? `${lastAssignedPlayer.name} got ${formatTurnOrdinal(turnOrder.length)} turn! All ${count} turns set.`
+                      : `All ${count} turns are set!`}
+                  </p>
+                  <p className="font-display text-base sm:text-lg font-extrabold text-white">
+                    1st Turn: <span className="text-amber-300">{firstTurnPlayer.name}</span>
+                  </p>
+                </div>
+              )
             ) : (
               <div className="mt-1">
                 <p className="text-xs text-slate-400">
-                  {activePlanet.name} · {activePlayer.currentStep * 10}%
+                  {formatTurnOrdinal(currentTurnSlot + 1)} Turn · {activePlanet.name} ·{' '}
+                  {activePlayer.currentStep * 10}%
                 </p>
                 <p className="font-display text-lg font-extrabold text-amber-300">
                   {activePlayer.name}{' '}
@@ -262,12 +310,14 @@ export function PlayerSpinWheel({
             <button
               id="spin-for-player-btn"
               type="button"
-              onClick={handleSpin}
-              disabled={isSpinning || disabled}
+              onClick={handleActionClick}
+              disabled={!canClickButton}
               className={`mt-2.5 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-display text-sm font-bold transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
-                isSpinning || disabled
+                !canClickButton
                   ? 'border border-slate-700 bg-slate-900/90 text-slate-500 cursor-not-allowed'
-                  : 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-[0_6px_22px_rgba(251,191,36,0.28)]'
+                  : allTurnsAssigned && needsSpin
+                    ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)]'
+                    : 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-[0_6px_22px_rgba(251,191,36,0.28)]'
               }`}
             >
               <RotateCw
@@ -278,18 +328,24 @@ export function PlayerSpinWheel({
                 {isSpinning
                   ? 'Spinning...'
                   : needsSpin
-                    ? 'Spin for Player'
-                    : 'Answer First'}
+                    ? isDraftingTurns
+                      ? `Spin for ${formatTurnOrdinal(nextTurnNumber)} Turn`
+                      : `Start 1st Turn: ${shortWheelName(firstTurnPlayer.name)}`
+                    : `Playing ${formatTurnOrdinal(currentTurnSlot + 1)} Turn`}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Bottom: Compact 6-Player Roster with 3D Rocket Icons & Round Turn Status */}
+        {/* Bottom: Compact 6-Player Roster with 3D Rocket Icons & Assigned Turn Order */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {players.map((player, idx) => {
+            const turnSlot = turnOrder.indexOf(idx);
+            const hasAssignedTurn = turnSlot !== -1;
+            const turnLabel = hasAssignedTurn ? formatTurnOrdinal(turnSlot + 1) : null;
             const isActive = !needsSpin && idx === activePlayerIndex;
-            const hasPlayedThisRound = roundPlayedIndices.includes(idx);
+            const isJustSpun = needsSpin && idx === lastAssignedIdx;
+            const hasPlayedThisRound = !needsSpin && hasAssignedTurn && turnSlot < currentTurnSlot;
             const playerPlanet = getPlanetById(player.currentPlanetId);
             const routePct = player.currentStep * 10;
 
@@ -299,9 +355,11 @@ export function PlayerSpinWheel({
                 className={`flex flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition-all ${
                   isActive
                     ? 'border-amber-400 bg-[#142042] ring-1 ring-amber-400/45 shadow-[0_0_18px_rgba(251,191,36,0.14)]'
-                    : hasPlayedThisRound
-                      ? 'border-slate-800/75 bg-[#060913]/85 opacity-80'
-                      : 'border-slate-700/80 bg-[#080E1E]/95'
+                    : isJustSpun
+                      ? 'border-emerald-400/80 bg-[#102438] ring-1 ring-emerald-400/35'
+                      : hasPlayedThisRound
+                        ? 'border-slate-800/75 bg-[#060913]/85 opacity-75'
+                        : 'border-slate-700/80 bg-[#080E1E]/95'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -314,11 +372,25 @@ export function PlayerSpinWheel({
                     />
                     <span className="truncate text-[11px] font-bold text-white">{player.name}</span>
                   </span>
-                  <span className="inline-flex items-center gap-0.5 shrink-0 font-mono-tabular text-[10px] font-semibold text-sky-300">
-                    {hasPlayedThisRound && !isActive && (
-                      <Check className="h-3 w-3 text-emerald-400" aria-label="Turn completed this round" />
+                  <span className="inline-flex items-center gap-1 shrink-0 font-mono-tabular text-[10px] font-semibold">
+                    {turnLabel ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 rounded px-1 py-0.2 text-[9px] font-bold ${
+                          isActive
+                            ? 'bg-amber-400 text-slate-950'
+                            : hasPlayedThisRound
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-sky-500/20 text-sky-200'
+                        }`}
+                      >
+                        {hasPlayedThisRound && (
+                          <Check className="h-2.5 w-2.5 text-emerald-300" aria-label="Turn completed this round" />
+                        )}
+                        {turnLabel}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">G{player.grade}</span>
                     )}
-                    G{player.grade}
                   </span>
                 </div>
 
@@ -346,7 +418,7 @@ export function PlayerSpinWheel({
                     {player.stars}
                   </span>
                   <span className="text-slate-400">
-                    {player.completedMissions.length}/{PLANET_ORDER.length} · {player.score}
+                    G{player.grade} · {player.completedMissions.length}/{PLANET_ORDER.length}
                   </span>
                 </div>
               </div>

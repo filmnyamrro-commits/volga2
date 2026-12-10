@@ -11,11 +11,15 @@ import {
   Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { MathQuestion } from '../types/game';
+import { MathQuestion, PlayerProfile } from '../types/game';
+import { formatTurnOrdinal } from './PlayerSpinWheel';
 import { QuestionVisual } from './QuestionVisual';
 
 interface QuestionDeckProps {
   question: MathQuestion;
+  players: PlayerProfile[];
+  turnOrder: number[];
+  currentTurnSlot: number;
   selectedIndex: number | null;
   feedbackMode: 'idle' | 'correct' | 'wrong';
   needsSpin: boolean;
@@ -31,6 +35,7 @@ interface QuestionDeckProps {
   onSelectAnswer: (index: number) => void;
   onNextQuestion: () => void;
   onRetryAfterWrong: () => void;
+  onStartRound: () => void;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
@@ -49,6 +54,9 @@ function getWrongPhrase(wrongStreak: number): string {
 
 export function QuestionDeck({
   question,
+  players,
+  turnOrder,
+  currentTurnSlot,
   selectedIndex,
   feedbackMode,
   needsSpin,
@@ -64,6 +72,7 @@ export function QuestionDeck({
   onSelectAnswer,
   onNextQuestion,
   onRetryAfterWrong,
+  onStartRound,
 }: QuestionDeckProps) {
   const [showExplainPanel, setShowExplainPanel] = useState(false);
   const [studentNote, setStudentNote] = useState('');
@@ -110,38 +119,147 @@ export function QuestionDeck({
         ? 'bg-amber-400'
         : 'bg-sky-400';
 
+  const hasNextInRound = currentTurnSlot + 1 < turnOrder.length;
+  const nextPlayer = hasNextInRound ? players[turnOrder[currentTurnSlot + 1]] : null;
+  const nextTurnButtonLabel = nextPlayer
+    ? `Next: ${nextPlayer.name} (${formatTurnOrdinal(currentTurnSlot + 2)} Turn)`
+    : 'New Round · Spin Wheel';
+
   if (needsSpin) {
+    const allTurnsAssigned = turnOrder.length >= players.length;
+    const nextTurnNumber = turnOrder.length + 1;
+    const lastSpunPlayer =
+      turnOrder.length > 0 ? players[turnOrder[turnOrder.length - 1]] : null;
+    const firstPlayer = turnOrder.length > 0 ? players[turnOrder[0]] : players[0];
+
     return (
       <section
-        aria-label="Spin the Wheel for Next Question"
-        className="cosmic-panel relative flex h-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-400/50 p-6 text-center sm:p-8"
+        aria-label="Spin the Wheel for Turn Order"
+        className="cosmic-panel relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-amber-400/50 p-5 sm:p-6"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent"
         />
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-amber-400/60 bg-amber-400/15 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.2)]">
-          <RotateCw className="h-8 w-8" aria-hidden="true" />
+
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/60 bg-amber-400/15 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.2)]">
+            <RotateCw className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h3 className="mt-3 font-display text-xl font-extrabold text-white sm:text-2xl text-balance">
+            {allTurnsAssigned
+              ? 'All 6 Turns Ready! Launch 1st Turn'
+              : `Spin the Wheel for ${formatTurnOrdinal(nextTurnNumber)} Turn`}
+          </h3>
+          <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-300">
+            {allTurnsAssigned ? (
+              <>
+                Every astronaut has a turn!{' '}
+                <strong className="text-amber-300">{firstPlayer.name}</strong> goes 1st. Start
+                when ready—the 20-second timer begins right away.
+              </>
+            ) : lastSpunPlayer ? (
+              <>
+                <strong className="text-emerald-300">{lastSpunPlayer.name}</strong> got{' '}
+                <strong className="text-amber-300">
+                  {formatTurnOrdinal(turnOrder.length)} turn
+                </strong>
+                ! Keep spinning until all {players.length} players have their turn.
+              </>
+            ) : (
+              <>
+                Spin the wheel on the left for each player until all {players.length} astronauts
+                receive their 1st through 6th turn!
+              </>
+            )}
+          </p>
         </div>
-        <h3 className="mt-4 font-display text-2xl font-extrabold text-white sm:text-3xl text-balance">
-          Spin the Wheel for the Next Turn!
-        </h3>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
-          Click <strong className="text-amber-300">Spin for Player</strong> on the wheel beside
-          this panel to choose who answers next. The 20-second timer starts right away!
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            const btn = document.getElementById('spin-for-player-btn');
-            btn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            btn?.focus();
-          }}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl border border-amber-400/55 bg-amber-400/15 px-5 py-2.5 font-display text-sm font-bold text-amber-200 hover:bg-amber-400/25 whitespace-nowrap"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Focus Spinwheel</span>
-        </button>
+
+        {/* Live 6-Slot Turn Order Board */}
+        <div className="my-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {players.map((_, slotIdx) => {
+            const assignedPlayerIdx = turnOrder[slotIdx];
+            const assignedPlayer =
+              assignedPlayerIdx !== undefined ? players[assignedPlayerIdx] : null;
+            const isNextSlot = !allTurnsAssigned && slotIdx === turnOrder.length;
+
+            return (
+              <div
+                key={`turn-slot-${slotIdx}`}
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-all ${
+                  assignedPlayer
+                    ? 'border-sky-400/50 bg-[#101C3B]'
+                    : isNextSlot
+                      ? 'border-amber-400/70 bg-amber-400/10'
+                      : 'border-slate-800/80 bg-[#080E1E]/85'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p
+                    className={`font-mono-tabular text-[11px] font-bold uppercase tracking-wider ${
+                      assignedPlayer
+                        ? 'text-amber-300'
+                        : isNextSlot
+                          ? 'text-amber-200'
+                          : 'text-slate-500'
+                    }`}
+                  >
+                    {formatTurnOrdinal(slotIdx + 1)} Turn
+                  </p>
+                  {assignedPlayer ? (
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-bold text-white">
+                      <span
+                        className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: assignedPlayer.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{assignedPlayer.name}</span>
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-xs font-medium text-slate-400">
+                      {isNextSlot ? 'Spinning next...' : 'Waiting...'}
+                    </p>
+                  )}
+                </div>
+
+                {assignedPlayer && (
+                  <span className="shrink-0 rounded-md bg-slate-900/90 px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold text-sky-300">
+                    G{assignedPlayer.grade}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex justify-center">
+          {allTurnsAssigned ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onStartRound();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)] whitespace-nowrap"
+            >
+              <span>Start 1st Turn: {firstPlayer.name}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                const btn = document.getElementById('spin-for-player-btn');
+                btn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                btn?.focus();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-400/55 bg-amber-400/15 px-5 py-2.5 font-display text-sm font-bold text-amber-200 hover:bg-amber-400/25 whitespace-nowrap"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Spin for {formatTurnOrdinal(nextTurnNumber)} Turn</span>
+            </button>
+          )}
+        </div>
       </section>
     );
   }
@@ -159,6 +277,9 @@ export function QuestionDeck({
         {/* Question Header Metadata + 20s Timer */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
           <div className="flex items-center gap-2">
+            <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono-tabular text-xs font-bold text-amber-300">
+              {formatTurnOrdinal(currentTurnSlot + 1)} Turn
+            </span>
             <span className="font-semibold text-amber-300">{activePlayerName}</span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-sky-300">Grade {question.grade}</span>
@@ -291,7 +412,9 @@ export function QuestionDeck({
                   onClick={onNextQuestion}
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap"
                 >
-                  <span>{currentStep >= 10 ? `Land on ${planetName}` : 'Next Question'}</span>
+                  <span>
+                    {currentStep >= 10 ? `Land on ${planetName}` : nextTurnButtonLabel}
+                  </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
@@ -340,8 +463,12 @@ export function QuestionDeck({
                   onClick={onRetryAfterWrong}
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 whitespace-nowrap"
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Try Again</span>
+                  {hasNextInRound ? (
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{nextTurnButtonLabel}</span>
                 </button>
               </div>
             </div>

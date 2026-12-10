@@ -4,7 +4,7 @@ import { soundEngine } from './audio/soundEngine';
 import { ArrivalScreen } from './components/ArrivalScreen';
 import { AwardsScreen } from './components/AwardsScreen';
 import { CollectionScreen } from './components/CollectionScreen';
-import { PlayerSpinWheel } from './components/PlayerSpinWheel';
+import { formatTurnOrdinal, PlayerSpinWheel } from './components/PlayerSpinWheel';
 import { QuestionDeck } from './components/QuestionDeck';
 import { SetupScreen } from './components/SetupScreen';
 import { SolarMapScreen } from './components/SolarMapScreen';
@@ -127,7 +127,8 @@ export default function App() {
 
   const QUESTION_SECONDS = 20;
   const [needsSpin, setNeedsSpin] = useState<boolean>(true);
-  const [roundPlayedIndices, setRoundPlayedIndices] = useState<number[]>([]);
+  const [turnOrder, setTurnOrder] = useState<number[]>([]);
+  const [currentTurnSlot, setCurrentTurnSlot] = useState<number>(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [feedbackMode, setFeedbackMode] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [stepMotion, setStepMotion] = useState<'idle' | 'up' | 'down'>('idle');
@@ -186,7 +187,8 @@ export default function App() {
       soundEngine.configure(true, progress.sfxEnabled);
     }
     loadFreshQuestion(chosenPlayer.grade);
-    setRoundPlayedIndices([]);
+    setTurnOrder([]);
+    setCurrentTurnSlot(0);
     setNeedsSpin(true);
     setView('PLAYING');
   };
@@ -199,20 +201,27 @@ export default function App() {
     missionStatsByPlayerRef.current = {};
     recentFingerprintsRef.current = [];
     loadFreshQuestion(fresh.grade);
-    setRoundPlayedIndices([]);
+    setTurnOrder([]);
+    setCurrentTurnSlot(0);
     setNeedsSpin(true);
     setView('SETUP');
   };
 
   const handlePlayerSelected = (playerIndex: number) => {
     if (feedbackMode !== 'idle') return;
-    const selected = progress.players[playerIndex] ?? progress.players[0];
     soundEngine.playWheelLand();
-    setRoundPlayedIndices((prev) =>
-      prev.includes(playerIndex) ? prev : [...prev, playerIndex]
-    );
+    setTurnOrder((prev) => (prev.includes(playerIndex) ? prev : [...prev, playerIndex]));
     setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, playerIndex));
-    loadFreshQuestion(selected.grade);
+    setNeedsSpin(true);
+  };
+
+  const handleStartRound = () => {
+    if (turnOrder.length < progress.players.length) return;
+    const firstPlayerIdx = turnOrder[0];
+    const firstPlayer = progress.players[firstPlayerIdx] ?? progress.players[0];
+    setCurrentTurnSlot(0);
+    setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, firstPlayerIdx));
+    loadFreshQuestion(firstPlayer.grade);
     setNeedsSpin(false);
   };
 
@@ -445,30 +454,35 @@ export default function App() {
       return;
     }
 
+    advanceTurnOrNewRound();
+  };
+
+  const advanceTurnOrNewRound = () => {
     setSelectedIndex(null);
     setFeedbackMode('idle');
     setStepMotion('idle');
     setDidStepBack(false);
     setTimeLeft(QUESTION_SECONDS);
     setTimedOut(false);
-    if (roundPlayedIndices.length >= progress.players.length) {
-      setRoundPlayedIndices([]);
+
+    const nextSlot = currentTurnSlot + 1;
+    if (nextSlot < turnOrder.length && turnOrder.length >= progress.players.length) {
+      const nextPlayerIdx = turnOrder[nextSlot];
+      const nextPlayer = progress.players[nextPlayerIdx] ?? progress.players[0];
+      setCurrentTurnSlot(nextSlot);
+      setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, nextPlayerIdx));
+      loadFreshQuestion(nextPlayer.grade);
+      setNeedsSpin(false);
+    } else {
+      setTurnOrder([]);
+      setCurrentTurnSlot(0);
+      setNeedsSpin(true);
     }
-    setNeedsSpin(true);
   };
 
   const handleRetryAfterWrong = () => {
     soundEngine.playClick();
-    setSelectedIndex(null);
-    setFeedbackMode('idle');
-    setStepMotion('idle');
-    setDidStepBack(false);
-    setTimeLeft(QUESTION_SECONDS);
-    setTimedOut(false);
-    if (roundPlayedIndices.length >= progress.players.length) {
-      setRoundPlayedIndices([]);
-    }
-    setNeedsSpin(true);
+    advanceTurnOrNewRound();
   };
 
   const handleContinueNextPlanet = (nextPlanet: PlanetData) => {
@@ -483,11 +497,7 @@ export default function App() {
       );
       return syncActivePlayerTopLevel(prev, updatedPlayers, prev.activePlayerIndex);
     });
-    loadFreshQuestion(activePlayer.grade);
-    if (roundPlayedIndices.length >= progress.players.length) {
-      setRoundPlayedIndices([]);
-    }
-    setNeedsSpin(true);
+    advanceTurnOrNewRound();
     setView('PLAYING');
   };
 
@@ -501,11 +511,7 @@ export default function App() {
       );
       return syncActivePlayerTopLevel(prev, updatedPlayers, prev.activePlayerIndex);
     });
-    loadFreshQuestion(activePlayer.grade);
-    if (roundPlayedIndices.length >= progress.players.length) {
-      setRoundPlayedIndices([]);
-    }
-    setNeedsSpin(true);
+    advanceTurnOrNewRound();
     setView('PLAYING');
   };
 
@@ -526,10 +532,9 @@ export default function App() {
       );
     });
     loadFreshQuestion(activePlayer.grade);
-    if (roundPlayedIndices.length >= progress.players.length) {
-      setRoundPlayedIndices([]);
+    if (turnOrder.length < progress.players.length) {
+      setNeedsSpin(true);
     }
-    setNeedsSpin(true);
     setView('PLAYING');
   };
 
@@ -556,6 +561,25 @@ export default function App() {
     { id: 'AWARDS', label: 'Awards' },
   ];
 
+  const handleNavigate = (targetView: GameView) => {
+    soundEngine.playClick();
+    if (targetView === 'PLAYING' && !progress.hasStarted) {
+      setView('SETUP');
+      return;
+    }
+    if (
+      targetView === 'PLAYING' &&
+      !needsSpin &&
+      turnOrder.length >= progress.players.length
+    ) {
+      const turnPlayerIdx = turnOrder[currentTurnSlot];
+      if (turnPlayerIdx !== undefined && turnPlayerIdx !== progress.activePlayerIndex) {
+        setProgress((prev) => syncActivePlayerTopLevel(prev, prev.players, turnPlayerIdx));
+      }
+    }
+    setView(targetView);
+  };
+
   return (
     <div className="relative min-h-screen bg-[#050811] text-slate-100">
       <StarfieldCanvas celebrate={view === 'ARRIVAL'} />
@@ -565,7 +589,7 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3 sm:px-6">
           <button
             type="button"
-            onClick={() => setView(progress.hasStarted ? 'PLAYING' : 'SETUP')}
+            onClick={() => handleNavigate(progress.hasStarted ? 'PLAYING' : 'SETUP')}
             className="font-display text-base font-extrabold tracking-tight text-white hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 sm:text-lg"
           >
             VolgaMathFrienZ
@@ -579,14 +603,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    if (item.id === 'PLAYING' && !progress.hasStarted) {
-                      setView('SETUP');
-                    } else {
-                      setView(item.id);
-                    }
-                  }}
+                  onClick={() => handleNavigate(item.id)}
                   className={`border-b-2 py-1 transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'border-amber-400 text-white'
@@ -623,14 +640,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  if (item.id === 'PLAYING' && !progress.hasStarted) {
-                    setView('SETUP');
-                  } else {
-                    setView(item.id);
-                  }
-                }}
+                onClick={() => handleNavigate(item.id)}
                 className={`px-2.5 py-1 rounded-md whitespace-nowrap ${
                   active ? 'text-amber-300 bg-amber-400/10' : 'text-slate-400'
                 }`}
@@ -652,7 +662,14 @@ export default function App() {
                 style={{ backgroundColor: activePlayer.color }}
                 aria-hidden="true"
               />
-              Turn: <strong className="text-amber-300">{activePlayer.name}</strong>
+              Turn:{' '}
+              <strong className="text-amber-300">
+                {!needsSpin
+                  ? `${formatTurnOrdinal(currentTurnSlot + 1)} · ${activePlayer.name}`
+                  : turnOrder.length >= progress.players.length
+                    ? `Ready (${progress.players[turnOrder[0]]?.name ?? activePlayer.name} 1st)`
+                    : `Spinning (${turnOrder.length}/${progress.players.length})`}
+              </strong>
             </span>
             <span className="text-slate-600" aria-hidden="true">
               ·
@@ -746,16 +763,25 @@ export default function App() {
                 <PlayerSpinWheel
                   players={progress.players}
                   activePlayerIndex={progress.activePlayerIndex}
-                  roundPlayedIndices={roundPlayedIndices}
+                  turnOrder={turnOrder}
+                  currentTurnSlot={currentTurnSlot}
                   needsSpin={needsSpin}
-                  disabled={!needsSpin || feedbackMode !== 'idle'}
+                  disabled={
+                    !needsSpin ||
+                    feedbackMode !== 'idle' ||
+                    turnOrder.length >= progress.players.length
+                  }
                   onPlayerSelected={handlePlayerSelected}
+                  onStartRound={handleStartRound}
                 />
               </div>
 
               <div className="lg:col-span-7">
                 <QuestionDeck
                   question={question}
+                  players={progress.players}
+                  turnOrder={turnOrder}
+                  currentTurnSlot={currentTurnSlot}
                   selectedIndex={selectedIndex}
                   feedbackMode={feedbackMode}
                   needsSpin={needsSpin}
@@ -771,6 +797,7 @@ export default function App() {
                   onSelectAnswer={handleSelectAnswer}
                   onNextQuestion={handleNextQuestion}
                   onRetryAfterWrong={handleRetryAfterWrong}
+                  onStartRound={handleStartRound}
                 />
               </div>
             </div>
