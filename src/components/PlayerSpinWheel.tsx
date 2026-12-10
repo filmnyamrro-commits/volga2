@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, RotateCw, Star, Users } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getPlanetById, PLANET_ORDER } from '../data/planets';
-import { PlayerProfile } from '../types/game';
+import { PlayerProfile, STEP_PERCENT } from '../types/game';
 import { Rocket3DThumb } from './Rocket3DThumb';
 
 interface PlayerSpinWheelProps {
@@ -137,9 +137,9 @@ export function PlayerSpinWheel({
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/45 to-transparent"
       />
 
-      <div className="relative z-10 flex h-full flex-col justify-between gap-4">
-        {/* Top: Precision 4K 6-Player SVG Spinwheel + Spin CTA */}
-        <div className="flex flex-col items-center gap-4 sm:flex-row">
+      <div className="relative z-10 flex h-full flex-col justify-between gap-4 md:flex-row md:items-center md:gap-5 lg:gap-6">
+        {/* Left: Precision 4K 6-Player SVG Spinwheel + Spin CTA */}
+        <div className="flex flex-col items-center gap-4 sm:flex-row md:w-[320px] lg:w-[360px] md:shrink-0">
           <div className="relative flex h-32 w-32 shrink-0 items-center justify-center sm:h-34 sm:w-34">
             {/* Top Pointer Fin */}
             <div aria-hidden="true" className="absolute -top-2 left-1/2 z-20 -translate-x-1/2">
@@ -296,7 +296,7 @@ export function PlayerSpinWheel({
               <div className="mt-1">
                 <p className="text-xs text-slate-400">
                   {formatTurnOrdinal(currentTurnSlot + 1)} Turn · {activePlanet.name} ·{' '}
-                  {activePlayer.currentStep * 10}%
+                  {Math.min(100, activePlayer.currentStep * STEP_PERCENT)}%
                 </p>
                 <p className="font-display text-lg font-extrabold text-amber-300">
                   {activePlayer.name}{' '}
@@ -331,14 +331,14 @@ export function PlayerSpinWheel({
                     ? isDraftingTurns
                       ? `Spin for ${formatTurnOrdinal(nextTurnNumber)} Turn`
                       : `Start 1st Turn: ${shortWheelName(firstTurnPlayer.name)}`
-                    : `Playing ${formatTurnOrdinal(currentTurnSlot + 1)} Turn`}
+                    : `${formatTurnOrdinal(currentTurnSlot + 1)} Turn · Order Locked`}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Bottom: Compact 6-Player Roster with 3D Rocket Icons & Assigned Turn Order */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {/* Right/Bottom: Compact 6-Player Roster with 3D Rocket Icons & Assigned Turn Order */}
+        <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-6">
           {players.map((player, idx) => {
             const turnSlot = turnOrder.indexOf(idx);
             const hasAssignedTurn = turnSlot !== -1;
@@ -347,7 +347,7 @@ export function PlayerSpinWheel({
             const isJustSpun = needsSpin && idx === lastAssignedIdx;
             const hasPlayedThisRound = !needsSpin && hasAssignedTurn && turnSlot < currentTurnSlot;
             const playerPlanet = getPlanetById(player.currentPlanetId);
-            const routePct = player.currentStep * 10;
+            const routePct = Math.min(100, player.currentStep * STEP_PERCENT);
 
             return (
               <div

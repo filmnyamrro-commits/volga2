@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { getPlanetById, PLANET_ORDER } from '../data/planets';
-import { PlanetData, PlayerProfile } from '../types/game';
+import { PlanetData, PlayerProfile, STEP_PERCENT, TOTAL_ROUTE_STEPS } from '../types/game';
 import { PlanetImage } from './PlanetImage';
 import { PlayerShipSvg } from './PlayerShipSvg';
 import { ThreeRocketStage } from './ThreeRocketStage';
@@ -28,15 +28,15 @@ export function SpaceTravelStage({
   const activePlayer = players[activePlayerIndex] ?? players[0];
   const [use3D, setUse3D] = useState<boolean>(() => isWebGLAvailable());
   const handleFallback = useCallback(() => setUse3D(false), []);
-  const totalSteps = 10;
+  const totalSteps = TOTAL_ROUTE_STEPS;
   const clampedStep = Math.max(0, Math.min(totalSteps, activePlayer.currentStep));
-  const progressPercent = clampedStep * 10;
+  const progressPercent = clampedStep * STEP_PERCENT;
   const remainingSteps = totalSteps - clampedStep;
 
   return (
     <section
       aria-label="Single Destination Planet and 6 Player Rocket Routes"
-      className="cosmic-panel relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-700/70 p-4 sm:p-5"
+      className="cosmic-panel relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-700/70 p-3.5 sm:p-4 lg:p-5"
     >
       {/* Top 4K Specular Hairline */}
       <div
@@ -90,14 +90,14 @@ export function SpaceTravelStage({
       </div>
 
       {/* Deep-Space 4K Stage: ONE Destination Planet at Top + Stars, Small Galaxy & Small Black Hole + 6 Rocket Lanes */}
-      <div className="cosmic-stage-well relative z-10 my-4 flex h-[390px] sm:h-[430px] w-full select-none flex-col overflow-hidden rounded-xl border border-slate-800/90 p-2.5 sm:p-3.5">
+      <div className="cosmic-stage-well relative z-10 my-3.5 flex h-[380px] sm:h-[400px] lg:h-[430px] w-full select-none flex-col overflow-hidden rounded-xl border border-slate-800/90 p-2 sm:p-2.5 lg:p-3.5">
         {/* Multi-layer HiDPI Deep-Space Starfield */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-95"
           style={{
             backgroundImage:
-              'radial-gradient(1.6px 1.6px at 8% 15%, #ffffff, transparent), radial-gradient(1.2px 1.2px at 18% 42%, #bae6fd, transparent), radial-gradient(1.8px 1.8px at 26% 74%, #fde68a, transparent), radial-gradient(1px 1px at 34% 28%, #e2e8f0, transparent), radial-gradient(1.5px 1.5px at 44% 12%, #93c5fd, transparent), radial-gradient(1.3px 1.3px at 58% 18%, #fef08a, transparent), radial-gradient(1.6px 1.6px at 69% 38%, #f8fafc, transparent), radial-gradient(1.2px 1.2px at 78% 72%, #bae6fd, transparent), radial-gradient(1.7px 1.7px at 88% 22%, #fde68a, transparent), radial-gradient(1.2px 1.2px at 92% 58%, #e2e8f0, transparent), radial-gradient(1px 1px at 12% 86%, #cbd5e1, transparent), radial-gradient(1.4px 1.4px at 62% 84%, #fed7aa, transparent), radial-gradient(1.1px 1.1px at 48% 54%, #e0f2fe, transparent)',
+              'radial-gradient(1.7px 1.7px at 5% 11%, #ffffff, transparent), radial-gradient(1.3px 1.3px at 11% 29%, #bae6fd, transparent), radial-gradient(1.8px 1.8px at 17% 14%, #fde68a, transparent), radial-gradient(1.2px 1.2px at 22% 48%, #ddd6fe, transparent), radial-gradient(1.8px 1.8px at 26% 74%, #fde68a, transparent), radial-gradient(1.1px 1.1px at 31% 19%, #a7f3d0, transparent), radial-gradient(1.4px 1.4px at 36% 32%, #e2e8f0, transparent), radial-gradient(1.6px 1.6px at 42% 9%, #93c5fd, transparent), radial-gradient(1.2px 1.2px at 47% 26%, #fecdd3, transparent), radial-gradient(1.5px 1.5px at 54% 12%, #fef08a, transparent), radial-gradient(1.3px 1.3px at 61% 22%, #bae6fd, transparent), radial-gradient(1.7px 1.7px at 68% 11%, #ffffff, transparent), radial-gradient(1.4px 1.4px at 73% 38%, #f8fafc, transparent), radial-gradient(1.2px 1.2px at 79% 16%, #ddd6fe, transparent), radial-gradient(1.6px 1.6px at 84% 29%, #a7f3d0, transparent), radial-gradient(1.8px 1.8px at 89% 12%, #fde68a, transparent), radial-gradient(1.3px 1.3px at 94% 27%, #bae6fd, transparent), radial-gradient(1.2px 1.2px at 91% 58%, #e2e8f0, transparent), radial-gradient(1.1px 1.1px at 12% 86%, #cbd5e1, transparent), radial-gradient(1.5px 1.5px at 62% 84%, #fed7aa, transparent), radial-gradient(1.3px 1.3px at 48% 54%, #e0f2fe, transparent), radial-gradient(1.4px 1.4px at 78% 72%, #bae6fd, transparent)',
           }}
         />
 
@@ -112,21 +112,25 @@ export function SpaceTravelStage({
         <svg
           aria-hidden="true"
           viewBox="0 0 400 120"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 w-full opacity-90"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 w-full opacity-95"
         >
           <g fill="#FEF3C7">
-            <path d="M44 18 L45.5 23.5 L51 25 L45.5 26.5 L44 32 L42.5 26.5 L37 25 L42.5 23.5 Z" />
-            <path d="M132 10 L133 13.5 L136.5 14.5 L133 15.5 L132 19 L131 15.5 L127.5 14.5 L131 13.5 Z" fill="#BAE6FD" />
-            <path d="M274 14 L275 18 L279 19 L275 20 L274 24 L273 20 L269 19 L273 18 Z" fill="#E2E8F0" />
-            <path d="M356 26 L357.5 31 L362.5 32.5 L357.5 34 L356 39 L354.5 34 L349.5 32.5 L354.5 31 Z" fill="#FDE68A" />
+            <path d="M24 14 L25.2 18 L29.2 19.2 L25.2 20.4 L24 24.4 L22.8 20.4 L18.8 19.2 L22.8 18 Z" fill="#E0F2FE" />
+            <path d="M62 24 L63.5 29.5 L69 31 L63.5 32.5 L62 38 L60.5 32.5 L55 31 L60.5 29.5 Z" />
+            <path d="M106 12 L107 15.5 L110.5 16.5 L107 17.5 L106 21 L105 17.5 L101.5 16.5 L105 15.5 Z" fill="#DDD6FE" />
+            <path d="M144 26 L145.3 30.2 L149.5 31.5 L145.3 32.8 L144 37 L142.7 32.8 L138.5 31.5 L142.7 30.2 Z" fill="#BAE6FD" />
+            <path d="M254 12 L255.2 16 L259.2 17.2 L255.2 18.4 L254 22.4 L252.8 18.4 L248.8 17.2 L252.8 16 Z" fill="#A7F3D0" />
+            <path d="M292 24 L293.3 28.5 L297.8 29.8 L293.3 31.1 L292 35.6 L290.7 31.1 L286.2 29.8 L290.7 28.5 Z" fill="#E2E8F0" />
+            <path d="M336 14 L337 17.5 L340.5 18.5 L337 19.5 L336 23 L335 19.5 L331.5 18.5 L335 17.5 Z" fill="#FECDD3" />
+            <path d="M372 28 L373.5 33 L378.5 34.5 L373.5 36 L372 41 L370.5 36 L365.5 34.5 L370.5 33 Z" fill="#FDE68A" />
           </g>
         </svg>
 
         {/* Top Sky Row: Small Spiral Galaxy (left) · Single Destination Planet (center) · Small Black Hole (right) */}
-        <div className="relative z-10 flex items-center justify-between px-1 pb-2.5 sm:px-3">
+        <div className="relative z-10 flex items-center justify-between gap-1 px-1 pb-2 lg:px-3">
           {/* Small Spiral Galaxy */}
-          <div className="flex flex-col items-center opacity-95" title="Distant Spiral Galaxy">
-            <svg viewBox="0 0 92 66" className="h-14 w-20 sm:h-16 sm:w-24 drop-shadow-[0_0_14px_rgba(167,139,250,0.35)]" aria-hidden="true">
+          <div className="flex shrink-0 flex-col items-center opacity-95" title="Distant Spiral Galaxy">
+            <svg viewBox="0 0 92 66" className="h-10 w-14 md:h-12 md:w-18 lg:h-16 lg:w-24 drop-shadow-[0_0_14px_rgba(167,139,250,0.35)]" aria-hidden="true">
               <defs>
                 <radialGradient id="galaxy-core-4k" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stopColor="#FEFCE8" stopOpacity="1" />
@@ -159,33 +163,33 @@ export function SpaceTravelStage({
                 <circle cx="66" cy="38" r="1.1" fill="#FEF08A" />
               </g>
             </svg>
-            <span className="text-[10px] font-medium text-slate-400">Spiral Galaxy</span>
+            <span className="whitespace-nowrap text-[9px] lg:text-[10px] font-medium text-slate-400">Spiral Galaxy</span>
           </div>
 
           {/* Single Prominent Destination Celestial Body */}
-          <div className="flex flex-col items-center justify-center">
+          <div className="flex min-w-0 flex-col items-center justify-center">
             <div className="relative flex items-center justify-center">
               <div
                 aria-hidden="true"
-                className="animate-orbit-slow absolute -inset-2.5 rounded-full border border-dashed border-sky-300/30"
+                className="animate-orbit-slow absolute -inset-2 rounded-full border border-dashed border-sky-300/30"
               />
               <div
                 aria-hidden="true"
                 className="absolute -inset-1 rounded-full border border-white/10"
               />
-              <PlanetImage planet={planet} sizeClass="h-24 w-24 sm:h-28 sm:w-28" />
+              <PlanetImage planet={planet} sizeClass="h-20 w-20 md:h-24 md:w-24 lg:h-28 lg:w-28" />
             </div>
-            <p className="mt-1.5 font-display text-sm font-bold text-white text-center">
+            <p className="mt-1.5 font-display text-xs lg:text-sm font-bold text-white text-center truncate max-w-full">
               {planet.name}{' '}
-              <span className="hidden sm:inline text-xs font-medium text-slate-300">
+              <span className="hidden xl:inline text-xs font-medium text-slate-300">
                 · {planet.subtitle}
               </span>
             </p>
           </div>
 
           {/* Small Black Hole with Relativistic Accretion Disk & Lensing */}
-          <div className="flex flex-col items-center opacity-95" title="Distant Black Hole">
-            <svg viewBox="0 0 92 66" className="h-14 w-20 sm:h-16 sm:w-24 drop-shadow-[0_0_16px_rgba(249,115,22,0.4)]" aria-hidden="true">
+          <div className="flex shrink-0 flex-col items-center opacity-95" title="Distant Black Hole">
+            <svg viewBox="0 0 92 66" className="h-10 w-14 md:h-12 md:w-18 lg:h-16 lg:w-24 drop-shadow-[0_0_16px_rgba(249,115,22,0.4)]" aria-hidden="true">
               <defs>
                 <radialGradient id="bh-glow-4k" cx="50%" cy="50%" r="50%">
                   <stop offset="26%" stopColor="#FB923C" stopOpacity="0.92" />
@@ -239,7 +243,7 @@ export function SpaceTravelStage({
                 strokeOpacity="0.95"
               />
             </svg>
-            <span className="text-[10px] font-medium text-slate-400">Black Hole</span>
+            <span className="whitespace-nowrap text-[9px] lg:text-[10px] font-medium text-slate-400">Black Hole</span>
           </div>
         </div>
 
@@ -271,7 +275,7 @@ export function SpaceTravelStage({
             const isActive = idx === activePlayerIndex;
             const pPlanet = getPlanetById(player.currentPlanetId);
             const pStep = Math.max(0, Math.min(totalSteps, player.currentStep));
-            const pPercent = pStep * 10;
+            const pPercent = pStep * STEP_PERCENT;
             const shipBottomPct = 10 + (pStep / totalSteps) * 72;
 
             return (
@@ -281,16 +285,16 @@ export function SpaceTravelStage({
                 disabled={disableSwitch}
                 onClick={() => onSelectPlayer?.(idx)}
                 title={`${player.name}'s Route to ${pPlanet.name} (${pPercent}%)`}
-                className={`group relative flex h-full flex-col items-center justify-between rounded-xl border px-1 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${
+                className={`group relative flex h-full min-w-0 overflow-hidden flex-col items-center justify-between rounded-xl border px-0.5 sm:px-1 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 ${
                   isActive
                     ? 'border-amber-400/80 bg-[#0D1838]/92 shadow-[inset_0_0_24px_rgba(251,191,36,0.12),0_0_18px_rgba(251,191,36,0.12)]'
                     : 'border-slate-800/75 bg-[#060A16]/75 opacity-85 hover:opacity-100 hover:border-slate-600'
                 } disabled:cursor-default`}
               >
                 {/* Top of Lane: Player's Personal Destination Label */}
-                <div className="flex flex-col items-center shrink-0">
+                <div className="flex w-full min-w-0 flex-col items-center shrink-0">
                   <span
-                    className={`text-[10px] font-bold leading-tight truncate max-w-[54px] sm:max-w-[74px] ${
+                    className={`w-full min-w-0 truncate text-center text-[9px] lg:text-[10px] font-bold leading-tight ${
                       isActive ? 'text-amber-200' : 'text-slate-300'
                     }`}
                   >
@@ -315,7 +319,7 @@ export function SpaceTravelStage({
 
                   {/* Route Step Nodes */}
                   <div className="absolute inset-y-2 left-1/2 -translate-x-1/2 flex flex-col-reverse justify-between items-center">
-                    {[0, 2, 4, 6, 8, 10].map((nodeStep) => {
+                    {[0, 1, 2, 3, 4, 5].map((nodeStep) => {
                       const reached = nodeStep <= pStep;
                       return (
                         <span
@@ -362,15 +366,15 @@ export function SpaceTravelStage({
                 </div>
 
                 {/* Bottom of Lane: Player Name & Route Percentage */}
-                <div className="w-full text-center shrink-0">
-                  <div className="flex items-center justify-center gap-1">
+                <div className="w-full min-w-0 text-center shrink-0">
+                  <div className="flex w-full min-w-0 items-center justify-center gap-0.5 lg:gap-1">
                     <span
-                      className="h-2 w-2 shrink-0 rounded-full"
+                      className="h-1.5 w-1.5 lg:h-2 lg:w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: player.color }}
                       aria-hidden="true"
                     />
                     <span
-                      className={`truncate text-[10px] sm:text-[11px] font-bold max-w-[44px] sm:max-w-[66px] ${
+                      className={`min-w-0 truncate text-[9px] lg:text-[11px] font-bold ${
                         isActive ? 'text-white' : 'text-slate-300'
                       }`}
                     >
@@ -378,7 +382,7 @@ export function SpaceTravelStage({
                     </span>
                   </div>
                   <p
-                    className={`font-mono-tabular text-[10px] font-bold ${
+                    className={`font-mono-tabular text-[9px] lg:text-[10px] font-bold ${
                       isActive ? 'text-amber-300' : 'text-slate-400'
                     }`}
                   >
@@ -393,7 +397,7 @@ export function SpaceTravelStage({
 
       {/* Bottom Active Player Progress Readout */}
       <div className="relative z-10">
-        <div className="mb-1.5 flex items-center justify-between text-xs text-slate-300">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs text-slate-300">
           <span>
             {activePlayer.name}’s Route to {planet.name}
           </span>

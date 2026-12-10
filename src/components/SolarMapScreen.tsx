@@ -1,6 +1,12 @@
 import { CheckCircle2, Lock, Rocket } from 'lucide-react';
 import { PLANETS } from '../data/planets';
-import { PlanetData, PlayerProfile, StudentProgress } from '../types/game';
+import {
+  PlanetData,
+  PlayerProfile,
+  STEP_PERCENT,
+  StudentProgress,
+  TOTAL_ROUTE_STEPS,
+} from '../types/game';
 import { PlanetImage } from './PlanetImage';
 
 interface SolarMapScreenProps {
@@ -29,8 +35,8 @@ export function SolarMapScreen({
             {activePlayer.name}’s Solar System Map
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Each player flies their own route! Complete 10 math steps at each destination to unlock
-            the next—after Uranus, fly to The Moon and then The Sun.
+            Each player flies their own route! Complete {TOTAL_ROUTE_STEPS} math steps at each
+            destination to unlock the next—after Uranus, fly to The Moon and then The Sun.
           </p>
         </div>
         <div className="font-mono-tabular text-sm text-slate-300">
@@ -65,7 +71,7 @@ export function SolarMapScreen({
                 <span className="truncate">{player.name}</span>
               </span>
               <span className="mt-1 text-[11px] text-slate-400 truncate">
-                {pPlanet.name} · {player.currentStep * 10}%
+                {pPlanet.name} · {Math.min(100, player.currentStep * STEP_PERCENT)}%
               </span>
             </button>
           );
@@ -103,7 +109,7 @@ export function SolarMapScreen({
                     </span>
                   ) : isCurrent ? (
                     <span className="font-semibold text-amber-300">
-                      Active ({activePlayer.currentStep * 10}%)
+                      Active ({Math.min(100, activePlayer.currentStep * STEP_PERCENT)}%)
                     </span>
                   ) : isUnlocked ? (
                     <span className="font-semibold text-sky-300">Unlocked</span>

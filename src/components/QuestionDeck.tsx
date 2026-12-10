@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
+  ArrowUp,
   CheckCircle2,
   Clock,
   HelpCircle,
@@ -11,7 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { MathQuestion, PlayerProfile } from '../types/game';
+import { MathQuestion, PlayerProfile, STEP_PERCENT, TOTAL_ROUTE_STEPS } from '../types/game';
 import { formatTurnOrdinal } from './PlayerSpinWheel';
 import { QuestionVisual } from './QuestionVisual';
 
@@ -119,11 +119,15 @@ export function QuestionDeck({
         ? 'bg-amber-400'
         : 'bg-sky-400';
 
-  const hasNextInRound = currentTurnSlot + 1 < turnOrder.length;
-  const nextPlayer = hasNextInRound ? players[turnOrder[currentTurnSlot + 1]] : null;
+  const allReachedSun = players.every((p) => p.completedMissions.includes('sun'));
+  const hasLockedOrder = turnOrder.length >= players.length && !allReachedSun;
+  const shouldContinueSameOrder =
+    turnOrder.length > 0 && (currentTurnSlot + 1 < turnOrder.length || hasLockedOrder);
+  const nextSlot = turnOrder.length > 0 ? (currentTurnSlot + 1) % turnOrder.length : 0;
+  const nextPlayer = shouldContinueSameOrder ? players[turnOrder[nextSlot]] : null;
   const nextTurnButtonLabel = nextPlayer
-    ? `Next: ${nextPlayer.name} (${formatTurnOrdinal(currentTurnSlot + 2)} Turn)`
-    : 'New Round · Spin Wheel';
+    ? `Next: ${nextPlayer.name} (${formatTurnOrdinal(nextSlot + 1)} Turn)`
+    : 'New Journey · Spin Wheel';
 
   if (needsSpin) {
     const allTurnsAssigned = turnOrder.length >= players.length;
@@ -135,7 +139,7 @@ export function QuestionDeck({
     return (
       <section
         aria-label="Spin the Wheel for Turn Order"
-        className="cosmic-panel relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-amber-400/50 p-5 sm:p-6"
+        className="cosmic-panel relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-amber-400/50 p-4 sm:p-5 lg:p-6"
       >
         <div
           aria-hidden="true"
@@ -146,12 +150,12 @@ export function QuestionDeck({
           <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/60 bg-amber-400/15 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.2)]">
             <RotateCw className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="mt-3 font-display text-xl font-extrabold text-white sm:text-2xl text-balance">
+          <h3 className="mt-3 font-display text-lg font-extrabold text-white lg:text-2xl text-balance">
             {allTurnsAssigned
               ? 'All 6 Turns Ready! Launch 1st Turn'
               : `Spin the Wheel for ${formatTurnOrdinal(nextTurnNumber)} Turn`}
           </h3>
-          <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-300">
+          <p className="mt-1.5 max-w-lg text-xs sm:text-sm leading-relaxed text-slate-300">
             {allTurnsAssigned ? (
               <>
                 Every astronaut has a turn!{' '}
@@ -168,7 +172,7 @@ export function QuestionDeck({
               </>
             ) : (
               <>
-                Spin the wheel on the left for each player until all {players.length} astronauts
+                Spin the wheel above for each player until all {players.length} astronauts
                 receive their 1st through 6th turn!
               </>
             )}
@@ -176,7 +180,7 @@ export function QuestionDeck({
         </div>
 
         {/* Live 6-Slot Turn Order Board */}
-        <div className="my-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="my-4 grid grid-cols-2 gap-2 xl:grid-cols-3">
           {players.map((_, slotIdx) => {
             const assignedPlayerIdx = turnOrder[slotIdx];
             const assignedPlayer =
@@ -240,10 +244,10 @@ export function QuestionDeck({
                 soundEngine.playClick();
                 onStartRound();
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)] whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 font-display text-sm sm:text-base font-bold text-slate-950 transition-colors hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)] text-center"
             >
               <span>Start 1st Turn: {firstPlayer.name}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           ) : (
             <button
@@ -253,9 +257,9 @@ export function QuestionDeck({
                 btn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 btn?.focus();
               }}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-400/55 bg-amber-400/15 px-5 py-2.5 font-display text-sm font-bold text-amber-200 hover:bg-amber-400/25 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/55 bg-amber-400/15 px-4 py-2.5 font-display text-sm font-bold text-amber-200 hover:bg-amber-400/25 text-center"
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <ArrowUp className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Spin for {formatTurnOrdinal(nextTurnNumber)} Turn</span>
             </button>
           )}
@@ -267,7 +271,7 @@ export function QuestionDeck({
   return (
     <section
       aria-label="Math Mission Question"
-      className="cosmic-panel relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-700/75 p-5 sm:p-7"
+      className="cosmic-panel relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-700/75 p-4 sm:p-5 lg:p-6"
     >
       <div
         aria-hidden="true"
@@ -302,8 +306,8 @@ export function QuestionDeck({
         </div>
 
         {/* Main Question Prompt + Optional Visual Math Diagram */}
-        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-display text-2xl font-bold leading-snug text-white sm:text-3xl max-w-xl text-balance">
+        <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <h3 className="font-display text-xl font-bold leading-snug text-white lg:text-2xl xl:text-3xl max-w-xl text-balance">
             {question.prompt}
           </h3>
           {question.visual && (
@@ -314,7 +318,7 @@ export function QuestionDeck({
         </div>
 
         {/* Four Multiple-Choice Answer Buttons */}
-        <div className="mt-7 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {question.options.map((opt, idx) => {
             const isSelected = selectedIndex === idx;
             const isCorrectChoice = idx === question.correctIndex;
@@ -351,14 +355,14 @@ export function QuestionDeck({
                 type="button"
                 disabled={isLocked}
                 onClick={() => onSelectAnswer(idx)}
-                className={`group flex min-h-[64px] items-center gap-4 rounded-xl border px-5 py-3.5 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 active:scale-[0.99] disabled:cursor-default ${buttonStyle}`}
+                className={`group flex min-h-[56px] lg:min-h-[64px] min-w-0 items-center gap-3.5 rounded-xl border px-4 py-3 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 active:scale-[0.99] disabled:cursor-default ${buttonStyle}`}
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-mono-tabular text-sm font-bold transition-colors ${badgeStyle}`}
                 >
                   {OPTION_LABELS[idx]}
                 </span>
-                <span className="font-mono-tabular text-xl font-bold tracking-tight sm:text-2xl">
+                <span className="min-w-0 break-words font-mono-tabular text-lg font-bold tracking-tight lg:text-xl xl:text-2xl">
                   {opt}
                 </span>
               </button>
@@ -379,43 +383,45 @@ export function QuestionDeck({
           <div className="space-y-3">
             <div
               role="status"
-              className="flex flex-col justify-between gap-4 rounded-xl border border-emerald-500/40 bg-emerald-950/45 p-4 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/45 p-4 xl:flex-row xl:items-center"
             >
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 items-start gap-3">
                 <CheckCircle2
                   className="mt-0.5 h-6 w-6 shrink-0 text-emerald-400"
                   aria-hidden="true"
                 />
-                <div>
-                  <p className="font-display text-lg font-bold text-emerald-200">
-                    {getCheerPhrase(currentStreak)} Starship climbed 1 step closer (+10%)
+                <div className="min-w-0">
+                  <p className="font-display text-base lg:text-lg font-bold text-emerald-200">
+                    {getCheerPhrase(currentStreak)} Starship climbed 1 step closer (+{STEP_PERCENT}%)
                   </p>
                   <p className="mt-0.5 text-sm text-emerald-100/85">{question.explanation}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowExplainPanel((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3 font-display text-sm font-bold transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 font-display text-sm font-bold transition-colors ${
                     showExplainPanel
                       ? 'border-sky-400 bg-sky-500/20 text-sky-200'
                       : 'border-slate-600 bg-[#0B1124] text-slate-200 hover:border-sky-400 hover:text-sky-200'
                   }`}
                 >
-                  <Lightbulb className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <Lightbulb className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
                   <span>Explain Your Answer</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onNextQuestion}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 font-display text-sm lg:text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 text-center"
                 >
                   <span>
-                    {currentStep >= 10 ? `Land on ${planetName}` : nextTurnButtonLabel}
+                    {currentStep >= TOTAL_ROUTE_STEPS
+                      ? `Land on ${planetName}`
+                      : nextTurnButtonLabel}
                   </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -426,17 +432,17 @@ export function QuestionDeck({
           <div className="space-y-3">
             <div
               role="status"
-              className="flex flex-col justify-between gap-4 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 xl:flex-row xl:items-center"
             >
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 items-start gap-3">
                 <HelpCircle className="mt-0.5 h-6 w-6 shrink-0 text-amber-300" aria-hidden="true" />
-                <div>
-                  <p className="font-display text-lg font-bold text-amber-200">
+                <div className="min-w-0">
+                  <p className="font-display text-base lg:text-lg font-bold text-amber-200">
                     {timedOut ? "Time's up! " : ''}
                     {getWrongPhrase(wrongStreak)}{' '}
-                    <span className="text-base font-semibold text-rose-200">
+                    <span className="text-sm lg:text-base font-semibold text-rose-200">
                       {didStepBack
-                        ? `Drifted 1 step farther from ${planetName} (-10%)`
+                        ? `Drifted 1 step farther from ${planetName} (-${STEP_PERCENT}%)`
                         : `Back at Launch Pad (0%)`}
                       {' · '}Answer: {question.correctAnswer}
                     </span>
@@ -444,29 +450,29 @@ export function QuestionDeck({
                   <p className="mt-0.5 text-sm text-slate-200">{question.explanation}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowExplainPanel((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3 font-display text-sm font-bold transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 font-display text-sm font-bold transition-colors ${
                     showExplainPanel
                       ? 'border-sky-400 bg-sky-500/20 text-sky-200'
                       : 'border-slate-600 bg-[#0B1124] text-slate-200 hover:border-sky-400 hover:text-sky-200'
                   }`}
                 >
-                  <Lightbulb className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <Lightbulb className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
                   <span>Explain Your Answer</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onRetryAfterWrong}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-3 font-display text-base font-bold text-slate-950 transition-colors hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-400 px-4 py-2.5 font-display text-sm lg:text-base font-bold text-slate-950 transition-colors hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 text-center"
                 >
-                  {hasNextInRound ? (
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {shouldContinueSameOrder ? (
+                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   ) : (
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
                   <span>{nextTurnButtonLabel}</span>
                 </button>

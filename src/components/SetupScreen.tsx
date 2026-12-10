@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Rocket, RotateCcw, Users } from 'lucide-react';
 import { GRADE_CURRICULA, getPlanetById, PLANET_ORDER } from '../data/planets';
-import { GradeLevel, PlayerProfile, StudentProgress } from '../types/game';
+import {
+  GradeLevel,
+  PlayerProfile,
+  STEP_PERCENT,
+  StudentProgress,
+  TOTAL_ROUTE_STEPS,
+} from '../types/game';
 import { PlanetImage } from './PlanetImage';
 import { SHIP_NAMES } from './PlayerShipSvg';
 import { Rocket3DThumb } from './Rocket3DThumb';
@@ -74,16 +80,16 @@ export function SetupScreen({
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
             Every player flies their own Starship route from Mercury through Uranus, then to The
-            Moon and The Sun! Spin the 6-player wheel above the stage to pick whose turn it is, then
+            Moon and The Sun! Spin the 6-player wheel above the stage to set all 6 turns, then
             answer math questions for that player’s grade—every right answer boosts their route 1
-            step closer (+10%), and a wrong answer drifts 1 step farther away (-10%).
+            step closer (+{STEP_PERCENT}%), and a wrong answer drifts 1 step farther away (-{STEP_PERCENT}%).
           </p>
 
           {progress.hasStarted && (
             <div className="mt-5 flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-sm text-slate-300">
               <span>
                 Active Turn: <strong className="text-white">{progress.studentName}</strong> on{' '}
-                {currentPlanet.name} ({progress.currentStep * 10}%)
+                {currentPlanet.name} ({Math.min(100, progress.currentStep * STEP_PERCENT)}%)
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -113,7 +119,7 @@ export function SetupScreen({
           </p>
           <p className="mt-1 text-xs text-slate-400 text-center">
             {progress.hasStarted
-              ? `${currentPlanet.subtitle} · ${10 - progress.currentStep} steps to orbit`
+              ? `${currentPlanet.subtitle} · ${Math.max(0, TOTAL_ROUTE_STEPS - progress.currentStep)} steps to orbit`
               : 'Every player begins their personal route at Mercury'}
           </p>
         </div>
@@ -174,7 +180,7 @@ export function SetupScreen({
                   Crew Slot {idx + 1}
                 </span>
                 <span className="font-mono-tabular text-xs text-slate-400">
-                  {pPlanet.name} · {player.currentStep * 10}%
+                  {pPlanet.name} · {Math.min(100, player.currentStep * STEP_PERCENT)}%
                 </span>
               </div>
 

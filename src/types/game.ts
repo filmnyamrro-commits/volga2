@@ -110,6 +110,9 @@ export interface MissionCertificate {
   completedAt: string;
 }
 
+export const TOTAL_ROUTE_STEPS = 5;
+export const STEP_PERCENT = 100 / TOTAL_ROUTE_STEPS;
+
 export interface PlayerProfile {
   id: string;
   name: string;
@@ -122,7 +125,7 @@ export interface PlayerProfile {
   shipVariant: number; // 0..5 unique rocket/starship design per player
   // Individual player route & Solar System progression
   currentPlanetId: PlanetId;
-  currentStep: number; // 0 to 10 (each correct answer moves +1 step = +10%)
+  currentStep: number; // 0 to 5 (each correct answer moves +1 step = +20%)
   unlockedPlanets: PlanetId[];
   completedMissions: PlanetId[];
   currentStreak: number;
@@ -152,4 +155,6 @@ export interface StudentProgress {
   musicEnabled: boolean;
   sfxEnabled: boolean;
   hasStarted: boolean;
+  turnOrder?: number[];
+  currentTurnSlot?: number;
 }

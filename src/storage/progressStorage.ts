@@ -1,5 +1,12 @@
 import { PLANET_ORDER } from '../data/planets';
-import { GradeLevel, MissionCertificate, PlanetId, PlayerProfile, StudentProgress } from '../types/game';
+import {
+  GradeLevel,
+  MissionCertificate,
+  PlanetId,
+  PlayerProfile,
+  StudentProgress,
+  TOTAL_ROUTE_STEPS,
+} from '../types/game';
 
 const STORAGE_KEY = 'math_galaxy_adventure_progress_v1';
 
@@ -63,6 +70,8 @@ export function createInitialProgress(
     musicEnabled: true,
     sfxEnabled: true,
     hasStarted: false,
+    turnOrder: [],
+    currentTurnSlot: 0,
   };
 }
 
@@ -115,8 +124,8 @@ export function loadProgress(): StudentProgress {
         ? normalizedLegacyPlanet
         : 'mercury';
     const legacyStep =
-      typeof parsed.currentStep === 'number' && parsed.currentStep >= 0 && parsed.currentStep <= 10
-        ? parsed.currentStep
+      typeof parsed.currentStep === 'number' && parsed.currentStep >= 0
+        ? Math.min(TOTAL_ROUTE_STEPS, parsed.currentStep)
         : 0;
 
     // Ensure exactly 6 valid player profiles, each with their own independent route
@@ -173,7 +182,9 @@ export function loadProgress(): StudentProgress {
 
       const rawStep = hasOwnRoute ? savedP.currentStep : idx === 0 ? legacyStep : 0;
       const currentStep =
-        typeof rawStep === 'number' && rawStep >= 0 && rawStep <= 10 ? rawStep : 0;
+        typeof rawStep === 'number' && rawStep >= 0
+          ? Math.min(TOTAL_ROUTE_STEPS, rawStep)
+          : 0;
 
       return {
         id: savedP.id || def.id,
@@ -222,6 +233,19 @@ export function loadProgress(): StudentProgress {
 
     const activePlayer = players[activePlayerIndex];
 
+    const rawOrder = Array.isArray(parsed.turnOrder)
+      ? parsed.turnOrder.filter(
+          (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 6
+        )
+      : [];
+    const dedupedOrder = Array.from(new Set(rawOrder));
+    const savedSlot =
+      typeof parsed.currentTurnSlot === 'number' &&
+      parsed.currentTurnSlot >= 0 &&
+      parsed.currentTurnSlot < Math.max(1, dedupedOrder.length)
+        ? parsed.currentTurnSlot
+        : 0;
+
     return {
       ...defaults,
       ...parsed,
@@ -237,6 +261,8 @@ export function loadProgress(): StudentProgress {
       certificates: activePlayer.certificates,
       musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : true,
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
+      turnOrder: dedupedOrder,
+      currentTurnSlot: savedSlot,
     };
   } catch {
     return createInitialProgress();

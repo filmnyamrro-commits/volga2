@@ -22,7 +22,7 @@ export const PLANETS: PlanetData[] = [
       'Mercury’s Caloris Basin is a giant ancient impact crater spanning about 1,550 kilometers wide.',
     ],
     badgeTitle: 'Mercury Trailblazer',
-    badgeSummary: 'Completed the 10-step flight to the innermost rocky world.',
+    badgeSummary: 'Completed the 5-step flight to the innermost rocky world.',
     certificateTitle: 'Inner Orbit Explorer — Mercury',
   },
   {
@@ -295,7 +295,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'streak_10',
     title: 'Flawless Flight',
-    description: 'Answer 10 questions correctly in a row—an entire planet flight without a miss!',
+    description: 'Answer 10 questions correctly in a row across your space missions without a miss!',
     requirementLabel: '10 answer streak',
     tier: 'gold',
   },

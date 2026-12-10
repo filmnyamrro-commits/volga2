@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { PlayerProfile } from '../types/game';
+import { PlayerProfile, TOTAL_ROUTE_STEPS } from '../types/game';
+import {
+  build3DMathSymbol,
+  MathSymbolKind,
+  MathSymbolMeshHandle,
+} from './threeMathSymbols';
 import {
   buildRealisticRocket,
   detectSoftwareWebGL,
   isWebGLAvailable,
   RocketInstanceHandles,
 } from './threeRocketBuilder';
+
+const _starDummy = new THREE.Object3D();
+const _starColor = new THREE.Color();
 
 interface ThreeRocketStageProps {
   players: PlayerProfile[];
@@ -113,6 +121,77 @@ export function ThreeRocketStage({
     rimLight.position.set(-7, 4, -6);
     scene.add(rimLight);
 
+    // Dense 3D InstancedMesh Starfield floating behind the rockets
+    const STAR_COUNT = 220;
+    const starGeo = new THREE.OctahedronGeometry(0.055, 0);
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const starInstances = new THREE.InstancedMesh(starGeo, starMat, STAR_COUNT);
+    starInstances.frustumCulled = false;
+
+    const starColorPalette = [0xffffff, 0xbae6fd, 0xfde68a, 0xddd6fe, 0xa7f3d0, 0xfecdd3];
+    const starSpecs = Array.from({ length: STAR_COUNT }, (_, i) => {
+      _starColor.setHex(starColorPalette[i % starColorPalette.length]);
+      starInstances.setColorAt(i, _starColor);
+      return {
+        u: (Math.random() - 0.5) * 1.04,
+        v: (Math.random() - 0.5) * 1.04,
+        z: -1.4 - Math.random() * 4.5,
+        baseScale: i % 10 === 0 ? 1.55 : 0.45 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.012 + Math.random() * 0.025,
+      };
+    });
+    if (starInstances.instanceColor) {
+      starInstances.instanceColor.needsUpdate = true;
+    }
+    scene.add(starInstances);
+
+    // Floating 3D Colored Math Operator Signs (+, -, ×, ÷) & 3D Stars
+    const symbolLayout: Array<{
+      kind: MathSymbolKind;
+      u: number;
+      v: number;
+      z: number;
+      scale: number;
+      colorHex?: number;
+      phase: number;
+    }> = [
+      { kind: 'plus', u: -0.42, v: 0.34, z: -2.2, scale: 0.48, phase: 0.2 },
+      { kind: 'minus', u: -0.24, v: -0.26, z: -2.7, scale: 0.46, phase: 1.4 },
+      { kind: 'multiply', u: -0.08, v: 0.36, z: -2.4, scale: 0.48, phase: 2.3 },
+      { kind: 'divide', u: 0.09, v: -0.32, z: -2.5, scale: 0.48, phase: 3.1 },
+      { kind: 'plus', u: 0.26, v: 0.3, z: -2.3, scale: 0.46, phase: 4.0 },
+      { kind: 'minus', u: 0.42, v: -0.24, z: -2.6, scale: 0.46, phase: 5.1 },
+      { kind: 'multiply', u: 0.41, v: 0.28, z: -3.1, scale: 0.44, phase: 0.8 },
+      { kind: 'divide', u: -0.41, v: -0.3, z: -3.0, scale: 0.44, phase: 1.9 },
+      { kind: 'star', u: -0.33, v: 0.04, z: -2.8, scale: 0.42, colorHex: 0xfbbf24, phase: 2.7 },
+      { kind: 'star', u: -0.16, v: 0.14, z: -3.2, scale: 0.38, colorHex: 0x38bdf8, phase: 3.6 },
+      { kind: 'star', u: 0.02, v: -0.02, z: -3.4, scale: 0.4, colorHex: 0xa78bfa, phase: 4.5 },
+      { kind: 'star', u: 0.18, v: 0.12, z: -3.0, scale: 0.4, colorHex: 0xfb7185, phase: 5.4 },
+      { kind: 'star', u: 0.34, v: -0.05, z: -2.9, scale: 0.42, colorHex: 0x34d399, phase: 1.1 },
+    ];
+
+    const floatingSymbols: Array<{
+      handle: MathSymbolMeshHandle;
+      u: number;
+      v: number;
+      z: number;
+      scale: number;
+      phase: number;
+    }> = symbolLayout.map((cfg) => {
+      const handle = build3DMathSymbol(cfg.kind, cfg.colorHex);
+      handle.group.scale.setScalar(cfg.scale);
+      scene.add(handle.group);
+      return {
+        handle,
+        u: cfg.u,
+        v: cfg.v,
+        z: cfg.z,
+        scale: cfg.scale,
+        phase: cfg.phase,
+      };
+    });
+
     // Build all 6 player 3D rockets once for this roster signature
     const rockets: RocketInstanceHandles[] = stateRef.current.players.map((player, idx) => {
       const handle = buildRealisticRocket(player.shipVariant, player.color, {
@@ -124,7 +203,9 @@ export function ThreeRocketStage({
     });
 
     const currentYByPlayer = stateRef.current.players.map(
-      (p) => 0.12 + (Math.max(0, Math.min(10, p.currentStep)) / 10) * 0.72
+      (p) =>
+        0.12 +
+        (Math.max(0, Math.min(TOTAL_ROUTE_STEPS, p.currentStep)) / TOTAL_ROUTE_STEPS) * 0.72
     );
     const currentTiltByPlayer = stateRef.current.players.map(() => 0);
 
@@ -210,8 +291,8 @@ export function ThreeRocketStage({
         if (!player) continue;
 
         const isActive = i === curActiveIdx;
-        const clampedStep = Math.max(0, Math.min(10, player.currentStep));
-        const targetBottomFrac = 0.13 + (clampedStep / 10) * 0.71;
+        const clampedStep = Math.max(0, Math.min(TOTAL_ROUTE_STEPS, player.currentStep));
+        const targetBottomFrac = 0.13 + (clampedStep / TOTAL_ROUTE_STEPS) * 0.71;
 
         currentYByPlayer[i] = prefersReducedMotion
           ? targetBottomFrac
@@ -279,6 +360,49 @@ export function ThreeRocketStage({
         }
       }
 
+      // Animate 3D InstancedMesh starfield
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const spec = starSpecs[i];
+        const depthScale = (cameraDist - spec.z) / cameraDist;
+        const driftU = prefersReducedMotion
+          ? spec.u
+          : ((spec.u + 0.52 - elapsed * spec.speed) % 1.04) - 0.52;
+        const wrappedU = driftU < -0.52 ? driftU + 1.04 : driftU;
+        const twinkle = prefersReducedMotion
+          ? 1
+          : 0.65 + 0.45 * Math.sin(elapsed * 2.6 + spec.phase);
+
+        _starDummy.position.set(
+          wrappedU * worldW * depthScale,
+          spec.v * worldH * depthScale,
+          spec.z
+        );
+        _starDummy.rotation.set(elapsed * 0.4 + spec.phase, elapsed * 0.6, 0);
+        _starDummy.scale.setScalar(spec.baseScale * twinkle);
+        _starDummy.updateMatrix();
+        starInstances.setMatrixAt(i, _starDummy.matrix);
+      }
+      starInstances.instanceMatrix.needsUpdate = true;
+
+      // Animate floating 3D colored math symbols & stars
+      for (let i = 0; i < floatingSymbols.length; i++) {
+        const sym = floatingSymbols[i];
+        const depthScale = (cameraDist - sym.z) / cameraDist;
+        const bobY = prefersReducedMotion ? 0 : Math.sin(elapsed * 1.1 + sym.phase) * 0.14;
+        sym.handle.group.position.set(
+          sym.u * worldW * depthScale,
+          sym.v * worldH * depthScale + bobY,
+          sym.z
+        );
+        if (!prefersReducedMotion) {
+          sym.handle.group.rotation.x = Math.sin(elapsed * 0.8 + sym.phase) * 0.35;
+          sym.handle.group.rotation.y = elapsed * 0.65 + sym.phase;
+          sym.handle.group.rotation.z = Math.cos(elapsed * 0.6 + sym.phase) * 0.18;
+        } else {
+          sym.handle.group.rotation.set(0.2, 0.35, 0.1);
+        }
+      }
+
       renderer.render(scene, camera);
 
       if (prefersReducedMotion) return;
@@ -308,6 +432,11 @@ export function ThreeRocketStage({
       for (const r of rockets) {
         r.dispose();
       }
+      for (const sym of floatingSymbols) {
+        sym.handle.dispose();
+      }
+      starGeo.dispose();
+      starMat.dispose();
       envTex.dispose();
       renderer.dispose();
       container.innerHTML = '';
