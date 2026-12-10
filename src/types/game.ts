@@ -13,6 +13,7 @@ export type PlanetId =
 
 export type GameView =
   | 'SETUP'
+  | 'LEVEL'
   | 'PLAYING'
   | 'ARRIVAL'
   | 'MAP'
@@ -74,7 +75,8 @@ export type QuestionVisual =
       perGroup: number;
     };
 
-export type QuestionDifficulty = 'standard' | 'hard';
+export type QuestionDifficulty = 'easy' | 'medium' | 'hard' | 'impossible';
+export type QuestionLevel = 'mix' | QuestionDifficulty;
 
 export const STANDARD_QUESTION_SECONDS = 20;
 export const HARD_QUESTION_SECONDS = 40;
@@ -166,4 +168,5 @@ export interface StudentProgress {
   rosterPlayers?: PlayerProfile[];
   turnOrder?: number[];
   currentTurnSlot?: number;
+  questionLevel?: QuestionLevel;
 }

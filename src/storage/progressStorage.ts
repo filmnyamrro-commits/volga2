@@ -4,6 +4,7 @@ import {
   MissionCertificate,
   PlanetId,
   PlayerProfile,
+  QuestionLevel,
   StudentProgress,
   TOTAL_ROUTE_STEPS,
 } from '../types/game';
@@ -74,6 +75,7 @@ export function createInitialProgress(
     hasStarted: false,
     turnOrder: [],
     currentTurnSlot: 0,
+    questionLevel: 'mix',
   };
 }
 
@@ -285,6 +287,12 @@ export function loadProgress(): StudentProgress {
 
     const activePlayer = players[activePlayerIndex];
 
+    const validLevel: QuestionLevel =
+      parsed.questionLevel &&
+      ['mix', 'easy', 'medium', 'hard', 'impossible'].includes(parsed.questionLevel)
+        ? parsed.questionLevel
+        : 'mix';
+
     return {
       ...defaults,
       ...parsed,
@@ -304,6 +312,7 @@ export function loadProgress(): StudentProgress {
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
       turnOrder: dedupedOrder,
       currentTurnSlot: savedSlot,
+      questionLevel: validLevel,
     };
   } catch {
     return createInitialProgress();

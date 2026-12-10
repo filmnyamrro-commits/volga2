@@ -4,6 +4,7 @@ import { soundEngine } from './audio/soundEngine';
 import { ArrivalScreen } from './components/ArrivalScreen';
 import { AwardsScreen } from './components/AwardsScreen';
 import { CollectionScreen } from './components/CollectionScreen';
+import { LevelScreen } from './components/LevelScreen';
 import { formatTurnOrdinal, PlayerSpinWheel } from './components/PlayerSpinWheel';
 import { QuestionDeck } from './components/QuestionDeck';
 import { SetupScreen } from './components/SetupScreen';
@@ -26,6 +27,7 @@ import {
   MissionCertificate,
   PlanetData,
   PlayerProfile,
+  QuestionLevel,
   STANDARD_QUESTION_SECONDS,
   STEP_PERCENT,
   StudentProgress,
@@ -35,9 +37,38 @@ import {
 function getQuestionDuration(q: MathQuestion): number {
   return (
     q.timeLimitSeconds ??
-    (q.difficulty === 'hard' ? HARD_QUESTION_SECONDS : STANDARD_QUESTION_SECONDS)
+    (q.difficulty === 'hard' || q.difficulty === 'impossible'
+      ? HARD_QUESTION_SECONDS
+      : STANDARD_QUESTION_SECONDS)
   );
 }
+
+const MISSION_LEVEL_TABS: Array<{
+  id: Exclude<QuestionLevel, 'mix'>;
+  label: string;
+  activeClass: string;
+}> = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    activeClass: 'border-emerald-400 bg-emerald-400 text-slate-950',
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    activeClass: 'border-amber-400 bg-amber-400 text-slate-950',
+  },
+  {
+    id: 'hard',
+    label: 'Hard (40s)',
+    activeClass: 'border-orange-400 bg-orange-400 text-slate-950',
+  },
+  {
+    id: 'impossible',
+    label: 'Impossible (40s)',
+    activeClass: 'border-rose-400 bg-rose-500 text-white',
+  },
+];
 
 function evaluatePlayerAchievements(player: PlayerProfile): string[] {
   const earned = new Set(player.earnedAchievements);
@@ -139,10 +170,18 @@ export default function App() {
   const [question, setQuestion] = useState<MathQuestion>(() => {
     const initial = loadProgress();
     const initialPlayer = initial.players[initial.activePlayerIndex] ?? initial.players[0];
-    const q = generateMathQuestion(initialPlayer.grade, []);
+    const q = generateMathQuestion(
+      initialPlayer.grade,
+      [],
+      initial.questionLevel ?? 'mix'
+    );
     recentFingerprintsRef.current = [q.fingerprint];
     return q;
   });
+
+  const activeQuestionLevel: QuestionLevel = progress.questionLevel ?? 'mix';
+  const questionLevelRef = useRef<QuestionLevel>(activeQuestionLevel);
+  questionLevelRef.current = activeQuestionLevel;
 
   const [turnOrder, setTurnOrder] = useState<number[]>(() => progress.turnOrder ?? []);
   const [currentTurnSlot, setCurrentTurnSlot] = useState<number>(
@@ -184,23 +223,31 @@ export default function App() {
     };
   }, [progress.musicEnabled, progress.sfxEnabled, progress.hasStarted]);
 
-  const loadFreshQuestion = useCallback((grade: GradeLevel) => {
-    const nextQ = generateMathQuestion(grade, recentFingerprintsRef.current);
-    recentFingerprintsRef.current = [...recentFingerprintsRef.current.slice(-29), nextQ.fingerprint];
-    setQuestion(nextQ);
-    setSelectedIndex(null);
-    setFeedbackMode('idle');
-    setStepMotion('idle');
-    setDidStepBack(false);
-    setTimeLeft(getQuestionDuration(nextQ));
-    setTimedOut(false);
-  }, []);
+  const loadFreshQuestion = useCallback(
+    (grade: GradeLevel, overrideLevel?: QuestionLevel) => {
+      const level = overrideLevel ?? questionLevelRef.current;
+      const nextQ = generateMathQuestion(grade, recentFingerprintsRef.current, level);
+      recentFingerprintsRef.current = [
+        ...recentFingerprintsRef.current.slice(-29),
+        nextQ.fingerprint,
+      ];
+      setQuestion(nextQ);
+      setSelectedIndex(null);
+      setFeedbackMode('idle');
+      setStepMotion('idle');
+      setDidStepBack(false);
+      setTimeLeft(getQuestionDuration(nextQ));
+      setTimedOut(false);
+    },
+    []
+  );
 
   const currentPlanet = getPlanetById(activePlayer.currentPlanetId);
 
   const handleSavePlayersAndStart = (
     updatedPlayers: PlayerProfile[],
-    fullRoster: PlayerProfile[]
+    fullRoster: PlayerProfile[],
+    selectedLevel: QuestionLevel
   ) => {
     soundEngine.playLaunch();
     const isSolo = updatedPlayers.length <= 1;
@@ -229,6 +276,7 @@ export default function App() {
         : 0;
     const chosenPlayer = updatedPlayers[currentIdx] ?? updatedPlayers[0];
 
+    questionLevelRef.current = selectedLevel;
     turnOrderRef.current = nextOrder;
     currentTurnSlotRef.current = nextSlot;
     setProgress((prev) =>
@@ -240,6 +288,7 @@ export default function App() {
           rosterPlayers: fullRoster,
           turnOrder: nextOrder,
           currentTurnSlot: nextSlot,
+          questionLevel: selectedLevel,
         },
         updatedPlayers,
         currentIdx
@@ -248,21 +297,35 @@ export default function App() {
     if (progress.musicEnabled) {
       soundEngine.configure(true, progress.sfxEnabled);
     }
-    loadFreshQuestion(chosenPlayer.grade);
+    loadFreshQuestion(chosenPlayer.grade, selectedLevel);
     setTurnOrder(nextOrder);
     setCurrentTurnSlot(nextSlot);
     setNeedsSpin(!isSolo && !validExistingOrder);
     setView('PLAYING');
   };
 
+  const handleSelectQuestionLevel = (clickedLevel: QuestionLevel) => {
+    soundEngine.playClick();
+    const nextLevel: QuestionLevel =
+      clickedLevel !== 'mix' && activeQuestionLevel === clickedLevel ? 'mix' : clickedLevel;
+    questionLevelRef.current = nextLevel;
+    setProgress((prev) => ({ ...prev, questionLevel: nextLevel }));
+    if (feedbackMode === 'idle') {
+      loadFreshQuestion(activePlayer.grade, nextLevel);
+    }
+  };
+
   const handleResetAdventure = () => {
     soundEngine.playClick();
     const fresh = resetProgressStorage();
     const resetState = createInitialProgress('Player 1', 1);
+    questionLevelRef.current = 'mix';
+    turnOrderRef.current = [];
+    currentTurnSlotRef.current = 0;
     setProgress(resetState);
     missionStatsByPlayerRef.current = {};
     recentFingerprintsRef.current = [];
-    loadFreshQuestion(fresh.grade);
+    loadFreshQuestion(fresh.grade, 'mix');
     setTurnOrder([]);
     setCurrentTurnSlot(0);
     setNeedsSpin(true);
@@ -704,6 +767,7 @@ export default function App() {
 
   const navItems: Array<{ id: GameView; label: string }> = [
     { id: 'PLAYING', label: 'Mission' },
+    { id: 'LEVEL', label: 'Level' },
     { id: 'MAP', label: 'Solar Map' },
     { id: 'COLLECTION', label: 'Collection' },
     { id: 'AWARDS', label: 'Awards' },
@@ -913,11 +977,65 @@ export default function App() {
           />
         )}
 
+        {view === 'LEVEL' && (
+          <LevelScreen
+            questionLevel={activeQuestionLevel}
+            activeGrade={activePlayer.grade}
+            hasStarted={progress.hasStarted}
+            onSelectLevel={handleSelectQuestionLevel}
+            onStartMission={() => handleNavigate(progress.hasStarted ? 'PLAYING' : 'SETUP')}
+          />
+        )}
+
         {view === 'PLAYING' && (
           <div className="mx-auto max-w-7xl space-y-4">
-            <h1 className="text-center font-display text-2xl font-extrabold tracking-tight bg-gradient-to-b from-white via-slate-100 to-sky-200 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(56,189,248,0.2)] sm:text-3xl text-balance">
-              Welcome to VolgaMathFrienZ
-            </h1>
+            <div className="flex flex-col items-center justify-between gap-2.5 sm:flex-row">
+              <h1 className="text-center font-display text-2xl font-extrabold tracking-tight bg-gradient-to-b from-white via-slate-100 to-sky-200 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(56,189,248,0.2)] sm:text-left sm:text-3xl text-balance">
+                Welcome to VolgaMathFrienZ
+              </h1>
+
+              {/* Level Tab Strip: Easy, Medium, Hard, Impossible, or Mix if unpicked */}
+              <div
+                className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-slate-800/90 bg-[#080E1F]/90 px-2.5 py-1.5"
+                role="group"
+                aria-label="Question level"
+              >
+                <span className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Level:
+                </span>
+                {activeQuestionLevel === 'mix' ? (
+                  <span className="rounded-md border border-sky-400/50 bg-sky-500/15 px-2 py-1 font-display text-xs font-bold text-sky-200 whitespace-nowrap">
+                    Mixed (Auto)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectQuestionLevel('mix')}
+                    className="rounded-lg border border-sky-400/50 bg-sky-500/10 px-2 py-1 font-display text-xs font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
+                  >
+                    Mix
+                  </button>
+                )}
+                {MISSION_LEVEL_TABS.map((tab) => {
+                  const selected = activeQuestionLevel === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleSelectQuestionLevel(tab.id)}
+                      className={`rounded-lg border px-2.5 py-1 font-display text-xs font-bold transition-colors whitespace-nowrap ${
+                        selected
+                          ? tab.activeClass
+                          : 'border-slate-700/80 bg-[#0D152B] text-slate-300 hover:border-sky-400/70 hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Row 1: Turn Spinwheel (only shown when 2+ players are playing) */}
             {progress.players.length > 1 && (

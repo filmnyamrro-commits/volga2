@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Rocket, RotateCcw, User, Users } from 'lucide-react';
+import { Gauge, Rocket, RotateCcw, User, Users } from 'lucide-react';
 import { GRADE_CURRICULA, getPlanetById, PLANET_ORDER } from '../data/planets';
 import { createDefaultPlayers } from '../storage/progressStorage';
 import {
   GradeLevel,
   PlayerProfile,
+  QuestionLevel,
   STEP_PERCENT,
   StudentProgress,
   TOTAL_ROUTE_STEPS,
@@ -13,9 +14,49 @@ import { PlanetImage } from './PlanetImage';
 import { SHIP_NAMES } from './PlayerShipSvg';
 import { Rocket3DThumb } from './Rocket3DThumb';
 
+const LEVEL_OPTIONS: Array<{
+  id: Exclude<QuestionLevel, 'mix'>;
+  label: string;
+  hint: string;
+  activeClass: string;
+}> = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    hint: '20s',
+    activeClass:
+      'border-emerald-400 bg-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(52,211,153,0.28)]',
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    hint: '20s',
+    activeClass:
+      'border-amber-400 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.28)]',
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    hint: '40s',
+    activeClass:
+      'border-orange-400 bg-orange-400 text-slate-950 shadow-[0_0_16px_rgba(251,146,60,0.28)]',
+  },
+  {
+    id: 'impossible',
+    label: 'Impossible',
+    hint: '40s',
+    activeClass:
+      'border-rose-400 bg-rose-500 text-white shadow-[0_0_16px_rgba(244,63,94,0.32)]',
+  },
+];
+
 interface SetupScreenProps {
   progress: StudentProgress;
-  onSavePlayersAndStart: (players: PlayerProfile[], fullRoster: PlayerProfile[]) => void;
+  onSavePlayersAndStart: (
+    players: PlayerProfile[],
+    fullRoster: PlayerProfile[],
+    questionLevel: QuestionLevel
+  ) => void;
   onResetAdventure: () => void;
   onResetTurns: () => void;
 }
@@ -38,6 +79,9 @@ export function SetupScreen({
     });
   });
   const [previewGrade, setPreviewGrade] = useState<GradeLevel>(progress.grade);
+  const [questionLevel, setQuestionLevel] = useState<QuestionLevel>(
+    () => progress.questionLevel ?? 'mix'
+  );
   const [confirmReset, setConfirmReset] = useState(false);
   const [turnsResetNotice, setTurnsResetNotice] = useState(false);
 
@@ -73,7 +117,7 @@ export function SetupScreen({
       ...p,
       name: p.name.trim() || `Player ${idx + 1}`,
     }));
-    onSavePlayersAndStart(cleanedRoster.slice(0, playerCount), cleanedRoster);
+    onSavePlayersAndStart(cleanedRoster.slice(0, playerCount), cleanedRoster, questionLevel);
   };
 
   const playerCardsGridClass =
@@ -217,6 +261,66 @@ export function SetupScreen({
                     }`}
                   >
                     {count === 1 ? '1 (Alone)' : `${count} Players`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Question Level Selector (Easy, Medium, Hard, Impossible, or Mix) */}
+        <div className="rounded-xl border border-slate-800 bg-[#080D1B]/90 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                <Gauge className="h-4 w-4 text-sky-400" aria-hidden="true" />
+                <span>Question Level</span>
+              </p>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {questionLevel === 'mix'
+                  ? 'No level picked — questions automatically mix Easy, Medium, Hard (40s), and Impossible (40s).'
+                  : `Locked to ${questionLevel.charAt(0).toUpperCase() + questionLevel.slice(1)} (${
+                      questionLevel === 'hard' || questionLevel === 'impossible'
+                        ? '40 seconds'
+                        : '20 seconds'
+                    }). Click again to switch back to Mix.`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Question difficulty level">
+              {questionLevel === 'mix' ? (
+                <span className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-3 py-2 font-display text-xs font-bold text-sky-200 whitespace-nowrap">
+                  Mixed (Auto)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setQuestionLevel('mix')}
+                  className="rounded-xl border border-sky-400/50 bg-sky-500/10 px-3 py-2 font-display text-xs font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
+                >
+                  Clear (Mix)
+                </button>
+              )}
+              {LEVEL_OPTIONS.map((opt) => {
+                const selected = questionLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      setQuestionLevel((prev) => (prev === opt.id ? 'mix' : opt.id))
+                    }
+                    className={`rounded-xl border px-3.5 py-2 font-display text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                      selected
+                        ? opt.activeClass
+                        : 'border-slate-700 bg-[#0D1326] text-slate-200 hover:border-sky-400/70 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}{' '}
+                    <span className={`text-[11px] font-semibold ${selected ? 'opacity-85' : 'text-slate-400'}`}>
+                      · {opt.hint}
+                    </span>
                   </button>
                 );
               })}

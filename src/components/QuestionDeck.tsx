@@ -175,7 +175,7 @@ export function QuestionDeck({
               <>
                 Every astronaut has a turn!{' '}
                 <strong className="text-amber-300">{firstPlayer.name}</strong> goes 1st. Start
-                when ready—the timer begins right away (20s standard, 40s for hard questions).
+                when ready—the timer begins right away (20s Easy/Medium, 40s Hard/Impossible).
               </>
             ) : lastSpunPlayer ? (
               <>
@@ -327,11 +327,37 @@ export function QuestionDeck({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {question.difficulty === 'hard' && (
-              <span className="rounded-md border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-amber-300">
-                Hard · {totalSeconds}s
-              </span>
-            )}
+            {(() => {
+              const badgeMap: Record<
+                MathQuestion['difficulty'],
+                { label: string; cls: string }
+              > = {
+                easy: {
+                  label: 'Easy',
+                  cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300',
+                },
+                medium: {
+                  label: 'Medium',
+                  cls: 'border-sky-400/45 bg-sky-500/15 text-sky-300',
+                },
+                hard: {
+                  label: `Hard · ${totalSeconds}s`,
+                  cls: 'border-orange-400/50 bg-orange-500/15 text-orange-300',
+                },
+                impossible: {
+                  label: `Impossible · ${totalSeconds}s`,
+                  cls: 'border-rose-400/60 bg-rose-500/20 text-rose-200',
+                },
+              };
+              const badge = badgeMap[question.difficulty];
+              return (
+                <span
+                  className={`rounded-md border px-2 py-0.5 font-mono-tabular text-[11px] font-bold ${badge.cls}`}
+                >
+                  {badge.label}
+                </span>
+              );
+            })()}
             <span className={`inline-flex items-center gap-1.5 font-mono-tabular text-sm font-bold ${timerColor}`}>
               <Clock className="h-4 w-4" aria-hidden="true" />
               <span>{timeLeft}s</span>
