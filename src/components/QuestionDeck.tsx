@@ -50,7 +50,11 @@ function getCheerPhrase(streak: number): string {
 }
 
 function getWrongPhrase(wrongStreak: number): string {
-  return wrongStreak >= 2 ? 'Try again or study more!' : 'Tetotttttt!';
+  if (wrongStreak >= 5) return 'Oh whattt? Please study more!';
+  if (wrongStreak === 4) return 'Study more!!!!!!!!!!';
+  if (wrongStreak === 3) return 'Study more!';
+  if (wrongStreak === 2) return 'Try again!';
+  return 'Tetotttttt!';
 }
 
 export function QuestionDeck({

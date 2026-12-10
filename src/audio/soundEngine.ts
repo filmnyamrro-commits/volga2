@@ -490,9 +490,10 @@ class SpaceSoundEngine {
     const now = ctx.currentTime;
 
     if (wrongStreak <= 1) {
+      // 1 wrong ("Tetotttttt!"): Classic two-tone game-show buzzer ("te-totttttt!")
       const blasts = [
-        { f1: 392.0, f2: 370.0, t: 0.0, dur: 0.13, peak: 0.26 },
-        { f1: 255.0, f2: 185.0, t: 0.145, dur: 0.56, peak: 0.3 },
+        { f1: 392.0, f2: 365.0, t: 0.0, dur: 0.13, peak: 0.27 },
+        { f1: 248.0, f2: 175.0, t: 0.145, dur: 0.68, peak: 0.31 },
       ];
       blasts.forEach((b) => {
         const oscA = ctx.createOscillator();
@@ -505,15 +506,16 @@ class SpaceSoundEngine {
         oscB.type = 'square';
         oscA.frequency.setValueAtTime(b.f1, start);
         oscA.frequency.exponentialRampToValueAtTime(b.f2, start + b.dur);
-        oscB.frequency.setValueAtTime(b.f1 * 1.014, start);
-        oscB.frequency.exponentialRampToValueAtTime(b.f2 * 1.014, start + b.dur);
+        oscB.frequency.setValueAtTime(b.f1 * 1.016, start);
+        oscB.frequency.exponentialRampToValueAtTime(b.f2 * 1.016, start + b.dur);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1650, start);
+        filter.frequency.setValueAtTime(1750, start);
+        filter.Q.setValueAtTime(2.2, start);
 
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(b.peak, start + 0.018);
-        gain.gain.setValueAtTime(b.peak * 0.85, start + b.dur * 0.68);
+        gain.gain.linearRampToValueAtTime(b.peak, start + 0.016);
+        gain.gain.setValueAtTime(b.peak * 0.86, start + b.dur * 0.7);
         gain.gain.exponentialRampToValueAtTime(0.0001, start + b.dur);
 
         oscA.connect(filter);
@@ -525,12 +527,35 @@ class SpaceSoundEngine {
         oscA.stop(start + b.dur + 0.03);
         oscB.stop(start + b.dur + 0.03);
       });
-    } else {
+    } else if (wrongStreak === 2) {
+      // 2 wrong ("Try again!"): Gentle two-note descending trombone nudge + "Try again!"
+      const notes = [
+        { f1: 349.23, f2: 329.63, t: 0.0, dur: 0.16, peak: 0.21 },
+        { f1: 293.66, f2: 246.94, t: 0.17, dur: 0.32, peak: 0.23 },
+      ];
+      notes.forEach((n) => {
+        this.playTone(n.f1, now + n.t, n.dur, 'triangle', n.peak, n.f2);
+      });
+      this.speakCheer('Try again!', 1.05, 0.94, 150);
+    } else if (wrongStreak === 3) {
+      // 3 wrong ("Study more!"): Three-step descending horn cue + "Study more!"
+      const notes = [
+        { f1: 349.23, f2: 340.0, t: 0.0, dur: 0.14, peak: 0.21 },
+        { f1: 311.13, f2: 302.0, t: 0.15, dur: 0.14, peak: 0.21 },
+        { f1: 261.63, f2: 207.65, t: 0.3, dur: 0.38, peak: 0.24 },
+      ];
+      notes.forEach((n) => {
+        this.playTone(n.f1, now + n.t, n.dur, 'sawtooth', n.peak * 0.72, n.f2);
+        this.playTone(n.f1, now + n.t, n.dur, 'triangle', n.peak * 0.65, n.f2);
+      });
+      this.speakCheer('Study more!', 1.02, 0.92, 180);
+    } else if (wrongStreak === 4) {
+      // 4 wrong ("Study more!!!!!!!!!!"): Dramatic wah-wah-wah-waaaah brass warning + emphatic "Study more!"
       const sadNotes = [
-        { f1: 349.23, f2: 342.0, t: 0.0, dur: 0.16, peak: 0.22 },
-        { f1: 329.63, f2: 322.0, t: 0.17, dur: 0.16, peak: 0.22 },
-        { f1: 311.13, f2: 304.0, t: 0.34, dur: 0.16, peak: 0.22 },
-        { f1: 293.66, f2: 220.0, t: 0.51, dur: 0.52, peak: 0.25 },
+        { f1: 369.99, f2: 358.0, t: 0.0, dur: 0.14, peak: 0.23 },
+        { f1: 349.23, f2: 338.0, t: 0.15, dur: 0.14, peak: 0.23 },
+        { f1: 329.63, f2: 318.0, t: 0.3, dur: 0.14, peak: 0.24 },
+        { f1: 293.66, f2: 196.0, t: 0.45, dur: 0.52, peak: 0.27 },
       ];
       sadNotes.forEach((n) => {
         const osc = ctx.createOscillator();
@@ -543,10 +568,10 @@ class SpaceSoundEngine {
         osc.frequency.exponentialRampToValueAtTime(n.f2, start + n.dur);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1150, start);
+        filter.frequency.setValueAtTime(1350, start);
 
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(n.peak, start + 0.02);
+        gain.gain.linearRampToValueAtTime(n.peak, start + 0.018);
         gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
 
         osc.connect(filter);
@@ -555,6 +580,13 @@ class SpaceSoundEngine {
         osc.start(start);
         osc.stop(start + n.dur + 0.03);
       });
+      this.speakCheer('Study more!', 1.18, 0.86, 180);
+    } else {
+      // 5+ wrong ("Oh whattt? Please study more!"): Quizzical springy slide-up + sad droop + spoken reaction
+      this.playTone(260, now, 0.18, 'triangle', 0.22, 620);
+      this.playTone(540, now + 0.2, 0.45, 'sawtooth', 0.16, 155);
+      this.playTone(540, now + 0.2, 0.45, 'triangle', 0.18, 155);
+      this.speakCheer('Oh what? Please study more!', 1.16, 0.88, 200);
     }
   }
 
