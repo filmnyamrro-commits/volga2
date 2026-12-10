@@ -16,18 +16,21 @@ interface SetupScreenProps {
   progress: StudentProgress;
   onSavePlayersAndStart: (players: PlayerProfile[]) => void;
   onResetAdventure: () => void;
+  onResetTurns: () => void;
 }
 
 export function SetupScreen({
   progress,
   onSavePlayersAndStart,
   onResetAdventure,
+  onResetTurns,
 }: SetupScreenProps) {
   const [playersDraft, setPlayersDraft] = useState<PlayerProfile[]>(() =>
     progress.players.map((p) => ({ ...p }))
   );
   const [previewGrade, setPreviewGrade] = useState<GradeLevel>(progress.grade);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [turnsResetNotice, setTurnsResetNotice] = useState(false);
 
   const activeGradeInfo =
     GRADE_CURRICULA.find((g) => g.grade === previewGrade) ?? GRADE_CURRICULA[0];
@@ -279,7 +282,27 @@ export function SetupScreen({
           </button>
 
           {progress.hasStarted && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {(progress.turnOrder?.length ?? 0) > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetTurns();
+                    setTurnsResetNotice(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300 hover:bg-amber-400/20 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reset Turns</span>
+                </button>
+              ) : (
+                turnsResetNotice && (
+                  <span className="text-xs font-semibold text-emerald-300">
+                    Turns reset! Spin again on mission launch.
+                  </span>
+                )
+              )}
+
               {!confirmReset ? (
                 <button
                   type="button"

@@ -256,6 +256,24 @@ export default function App() {
     setNeedsSpin(false);
   };
 
+  const handleResetTurns = () => {
+    soundEngine.playClick();
+    setTurnOrder([]);
+    setCurrentTurnSlot(0);
+    setNeedsSpin(true);
+    setSelectedIndex(null);
+    setFeedbackMode('idle');
+    setStepMotion('idle');
+    setDidStepBack(false);
+    setTimeLeft(QUESTION_SECONDS);
+    setTimedOut(false);
+    setProgress((prev) => ({
+      ...prev,
+      turnOrder: [],
+      currentTurnSlot: 0,
+    }));
+  };
+
   const handleSwitchPlayerInView = (playerIndex: number) => {
     soundEngine.playClick();
     const selected = progress.players[playerIndex] ?? progress.players[0];
@@ -790,6 +808,7 @@ export default function App() {
             progress={progress}
             onSavePlayersAndStart={handleSavePlayersAndStart}
             onResetAdventure={handleResetAdventure}
+            onResetTurns={handleResetTurns}
           />
         )}
 
@@ -813,6 +832,7 @@ export default function App() {
               }
               onPlayerSelected={handlePlayerSelected}
               onStartRound={handleStartRound}
+              onResetTurns={handleResetTurns}
             />
 
             {/* Row 2: Question Panel Beside Rocket Route Panel */}
@@ -839,6 +859,7 @@ export default function App() {
                   onNextQuestion={handleNextQuestion}
                   onRetryAfterWrong={handleRetryAfterWrong}
                   onStartRound={handleStartRound}
+                  onResetTurns={handleResetTurns}
                 />
               </div>
 

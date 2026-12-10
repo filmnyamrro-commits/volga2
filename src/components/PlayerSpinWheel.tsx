@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, RotateCw, Star, Users } from 'lucide-react';
+import { Check, RotateCcw, RotateCw, Star, Users } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getPlanetById, PLANET_ORDER } from '../data/planets';
 import { PlayerProfile, STEP_PERCENT } from '../types/game';
@@ -14,6 +14,7 @@ interface PlayerSpinWheelProps {
   disabled: boolean;
   onPlayerSelected: (index: number) => void;
   onStartRound: () => void;
+  onResetTurns: () => void;
 }
 
 export function formatTurnOrdinal(turnNumber: number): string {
@@ -69,6 +70,7 @@ export function PlayerSpinWheel({
   disabled,
   onPlayerSelected,
   onStartRound,
+  onResetTurns,
 }: PlayerSpinWheelProps) {
   const [rotation, setRotation] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -139,7 +141,7 @@ export function PlayerSpinWheel({
 
       <div className="relative z-10 flex h-full flex-col justify-between gap-4 md:flex-row md:items-center md:gap-5 lg:gap-6">
         {/* Left: Precision 4K 6-Player SVG Spinwheel + Spin CTA */}
-        <div className="flex flex-col items-center gap-4 sm:flex-row md:w-[320px] lg:w-[360px] md:shrink-0">
+        <div className="flex flex-col items-center gap-4 sm:flex-row md:w-[345px] lg:w-[390px] md:shrink-0">
           <div className="relative flex h-32 w-32 shrink-0 items-center justify-center sm:h-34 sm:w-34">
             {/* Top Pointer Fin */}
             <div aria-hidden="true" className="absolute -top-2 left-1/2 z-20 -translate-x-1/2">
@@ -307,33 +309,48 @@ export function PlayerSpinWheel({
               </div>
             )}
 
-            <button
-              id="spin-for-player-btn"
-              type="button"
-              onClick={handleActionClick}
-              disabled={!canClickButton}
-              className={`mt-2.5 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-display text-sm font-bold transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
-                !canClickButton
-                  ? 'border border-slate-700 bg-slate-900/90 text-slate-500 cursor-not-allowed'
-                  : allTurnsAssigned && needsSpin
-                    ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)]'
-                    : 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-[0_6px_22px_rgba(251,191,36,0.28)]'
-              }`}
-            >
-              <RotateCw
-                className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>
-                {isSpinning
-                  ? 'Spinning...'
-                  : needsSpin
-                    ? isDraftingTurns
-                      ? `Spin for ${formatTurnOrdinal(nextTurnNumber)} Turn`
-                      : `Start 1st Turn: ${shortWheelName(firstTurnPlayer.name)}`
-                    : `${formatTurnOrdinal(currentTurnSlot + 1)} Turn · Order Locked`}
-              </span>
-            </button>
+            <div className="mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <button
+                id="spin-for-player-btn"
+                type="button"
+                onClick={handleActionClick}
+                disabled={!canClickButton}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-display text-sm font-bold transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
+                  !canClickButton
+                    ? 'border border-slate-700 bg-slate-900/90 text-slate-500 cursor-not-allowed'
+                    : allTurnsAssigned && needsSpin
+                      ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300 shadow-[0_6px_22px_rgba(52,211,153,0.28)]'
+                      : 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-[0_6px_22px_rgba(251,191,36,0.28)]'
+                }`}
+              >
+                <RotateCw
+                  className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isSpinning
+                    ? 'Spinning...'
+                    : needsSpin
+                      ? isDraftingTurns
+                        ? `Spin for ${formatTurnOrdinal(nextTurnNumber)} Turn`
+                        : `Start 1st Turn: ${shortWheelName(firstTurnPlayer.name)}`
+                      : `${formatTurnOrdinal(currentTurnSlot + 1)} Turn · Order Locked`}
+                </span>
+              </button>
+
+              {turnOrder.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onResetTurns}
+                  disabled={isSpinning}
+                  title="Reset all players' turns and spin the wheel again"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600/90 bg-[#0B1226] px-3 py-2 font-display text-xs font-bold text-slate-200 transition-colors hover:border-rose-400/80 hover:bg-rose-950/40 hover:text-rose-200 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Reset Turns</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

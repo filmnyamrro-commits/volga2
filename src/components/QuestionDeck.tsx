@@ -36,6 +36,7 @@ interface QuestionDeckProps {
   onNextQuestion: () => void;
   onRetryAfterWrong: () => void;
   onStartRound: () => void;
+  onResetTurns: () => void;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
@@ -73,6 +74,7 @@ export function QuestionDeck({
   onNextQuestion,
   onRetryAfterWrong,
   onStartRound,
+  onResetTurns,
 }: QuestionDeckProps) {
   const [showExplainPanel, setShowExplainPanel] = useState(false);
   const [studentNote, setStudentNote] = useState('');
@@ -236,7 +238,7 @@ export function QuestionDeck({
           })}
         </div>
 
-        <div className="flex justify-center">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           {allTurnsAssigned ? (
             <button
               type="button"
@@ -261,6 +263,20 @@ export function QuestionDeck({
             >
               <ArrowUp className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Spin for {formatTurnOrdinal(nextTurnNumber)} Turn</span>
+            </button>
+          )}
+
+          {turnOrder.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onResetTurns();
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600/90 bg-[#0B1226] px-4 py-2.5 font-display text-sm font-bold text-slate-200 transition-colors hover:border-rose-400/80 hover:bg-rose-950/40 hover:text-rose-200 text-center"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Reset Turns</span>
             </button>
           )}
         </div>
