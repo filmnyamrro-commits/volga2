@@ -30,7 +30,7 @@ const LEVEL_OPTIONS: Array<{
   {
     id: 'medium',
     label: 'Medium',
-    hint: '20s',
+    hint: '30s',
     activeClass:
       'border-amber-400 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.28)]',
   },
@@ -44,7 +44,7 @@ const LEVEL_OPTIONS: Array<{
   {
     id: 'impossible',
     label: 'Impossible',
-    hint: '40s',
+    hint: '50s',
     activeClass:
       'border-rose-400 bg-rose-500 text-white shadow-[0_0_16px_rgba(244,63,94,0.32)]',
   },
@@ -278,11 +278,15 @@ export function SetupScreen({
               </p>
               <p className="mt-0.5 text-xs text-slate-400">
                 {questionLevel === 'mix'
-                  ? 'No level picked — questions automatically mix Easy, Medium, Hard (40s), and Impossible (40s).'
+                  ? 'No level picked — questions automatically mix Easy (20s), Medium (30s), Hard (40s), and Impossible (50s).'
                   : `Locked to ${questionLevel.charAt(0).toUpperCase() + questionLevel.slice(1)} (${
-                      questionLevel === 'hard' || questionLevel === 'impossible'
-                        ? '40 seconds'
-                        : '20 seconds'
+                      questionLevel === 'impossible'
+                        ? '50 seconds'
+                        : questionLevel === 'hard'
+                          ? '40 seconds'
+                          : questionLevel === 'medium'
+                            ? '30 seconds'
+                            : '20 seconds'
                     }). Click again to switch back to Mix.`}
               </p>
             </div>

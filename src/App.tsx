@@ -23,7 +23,9 @@ import {
   GameView,
   GradeLevel,
   HARD_QUESTION_SECONDS,
+  IMPOSSIBLE_QUESTION_SECONDS,
   MathQuestion,
+  MEDIUM_QUESTION_SECONDS,
   MissionCertificate,
   PlanetData,
   PlayerProfile,
@@ -37,9 +39,13 @@ import {
 function getQuestionDuration(q: MathQuestion): number {
   return (
     q.timeLimitSeconds ??
-    (q.difficulty === 'hard' || q.difficulty === 'impossible'
-      ? HARD_QUESTION_SECONDS
-      : STANDARD_QUESTION_SECONDS)
+    (q.difficulty === 'impossible'
+      ? IMPOSSIBLE_QUESTION_SECONDS
+      : q.difficulty === 'hard'
+        ? HARD_QUESTION_SECONDS
+        : q.difficulty === 'medium'
+          ? MEDIUM_QUESTION_SECONDS
+          : STANDARD_QUESTION_SECONDS)
   );
 }
 
@@ -50,12 +56,12 @@ const MISSION_LEVEL_TABS: Array<{
 }> = [
   {
     id: 'easy',
-    label: 'Easy',
+    label: 'Easy (20s)',
     activeClass: 'border-emerald-400 bg-emerald-400 text-slate-950',
   },
   {
     id: 'medium',
-    label: 'Medium',
+    label: 'Medium (30s)',
     activeClass: 'border-amber-400 bg-amber-400 text-slate-950',
   },
   {
@@ -65,7 +71,7 @@ const MISSION_LEVEL_TABS: Array<{
   },
   {
     id: 'impossible',
-    label: 'Impossible (40s)',
+    label: 'Impossible (50s)',
     activeClass: 'border-rose-400 bg-rose-500 text-white',
   },
 ];

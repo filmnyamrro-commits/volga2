@@ -43,7 +43,7 @@ const LEVEL_CARDS: LevelCardConfig[] = [
   {
     id: 'medium',
     title: 'Medium',
-    timerLabel: '20s Timer',
+    timerLabel: '30s Timer',
     description: 'Core grade skills, patterns, place value, and visual math thinking.',
     exampleByGrade: {
       1: 'Example: Count by 5s: 15, 20, 25, ___',
@@ -79,7 +79,7 @@ const LEVEL_CARDS: LevelCardConfig[] = [
   {
     id: 'impossible',
     title: 'Impossible',
-    timerLabel: '40s Timer',
+    timerLabel: '50s Timer',
     description: 'Cosmic boss puzzles combining multiple steps and brain-teasing logic.',
     exampleByGrade: {
       1: 'Example: Luna has 18 stars, Leo has 5 fewer. How many together?',

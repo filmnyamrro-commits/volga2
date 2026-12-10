@@ -175,7 +175,7 @@ export function QuestionDeck({
               <>
                 Every astronaut has a turn!{' '}
                 <strong className="text-amber-300">{firstPlayer.name}</strong> goes 1st. Start
-                when ready—the timer begins right away (20s Easy/Medium, 40s Hard/Impossible).
+                when ready—the timer begins right away (20s Easy, 30s Medium, 40s Hard, 50s Impossible).
               </>
             ) : lastSpunPlayer ? (
               <>
@@ -337,7 +337,7 @@ export function QuestionDeck({
                   cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300',
                 },
                 medium: {
-                  label: 'Medium',
+                  label: `Medium · ${totalSeconds}s`,
                   cls: 'border-sky-400/45 bg-sky-500/15 text-sky-300',
                 },
                 hard: {

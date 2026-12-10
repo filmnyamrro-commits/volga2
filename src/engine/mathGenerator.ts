@@ -1,7 +1,9 @@
 import {
   GradeLevel,
   HARD_QUESTION_SECONDS,
+  IMPOSSIBLE_QUESTION_SECONDS,
   MathQuestion,
+  MEDIUM_QUESTION_SECONDS,
   QuestionDifficulty,
   QuestionLevel,
   QuestionVisual,
@@ -102,14 +104,21 @@ function makeQuestion(
   visual?: QuestionVisual,
   difficulty: QuestionDifficulty = 'easy'
 ): MathQuestion {
-  const isHardTier = difficulty === 'hard' || difficulty === 'impossible';
+  const timeLimitSeconds =
+    difficulty === 'impossible'
+      ? IMPOSSIBLE_QUESTION_SECONDS
+      : difficulty === 'hard'
+        ? HARD_QUESTION_SECONDS
+        : difficulty === 'medium'
+          ? MEDIUM_QUESTION_SECONDS
+          : STANDARD_QUESTION_SECONDS;
   return {
     id: `${grade}-${difficulty}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     fingerprint,
     grade,
     topic,
     difficulty,
-    timeLimitSeconds: isHardTier ? HARD_QUESTION_SECONDS : STANDARD_QUESTION_SECONDS,
+    timeLimitSeconds,
     prompt,
     options: optionsData.options,
     correctIndex: optionsData.correctIndex,

@@ -79,7 +79,9 @@ export type QuestionDifficulty = 'easy' | 'medium' | 'hard' | 'impossible';
 export type QuestionLevel = 'mix' | QuestionDifficulty;
 
 export const STANDARD_QUESTION_SECONDS = 20;
+export const MEDIUM_QUESTION_SECONDS = 30;
 export const HARD_QUESTION_SECONDS = 40;
+export const IMPOSSIBLE_QUESTION_SECONDS = 50;
 
 export interface MathQuestion {
   id: string;
